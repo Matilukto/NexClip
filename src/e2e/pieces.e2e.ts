@@ -83,3 +83,25 @@ test('a piece that starts past its Scene end shows an error and blocks Export; t
     remove(dir)
   }
 })
+
+test('a Note on a part cut from the video keeps its list row, with no Timeline marker and no pin', async () => {
+  const dir = project(100, [{ file: 'a.html', to: 1 }, { file: 'a.html', from: 2 }])
+  const note = (n: number, sceneTime: number) => ({ n, text: `Note at ${sceneTime}`, done: false, scene: 'a.html', sceneTime, time: sceneTime, frame: sceneTime * 30, point: { x: 50, y: 50 }, created: '2026-11-30T00:00:00Z', updated: '2026-11-30T00:00:00Z' })
+  writeFileSync(join(dir, 'notes.json'), JSON.stringify({ version: 1, next: 3, notes: [note(1, 1.5), note(2, 2.5)] }))
+  const { app, page } = await launch({ project: dir })
+  try {
+    const rows = page.locator('#note-list li')
+    await expect(rows).toHaveCount(2)
+    await expect(rows.nth(0)).toContainText('cut from video')
+    await expect(rows.nth(1)).not.toContainText('cut from video')
+    await expect(page.locator('#note-lane button')).toHaveCount(1) // only Note 2, at Project time 1.5
+    await expect(page.locator('#note-lane button')).toHaveAttribute('aria-label', 'Note 2')
+    await seek(page, 1.5)
+    await expect(page.locator('#marks .pin')).toHaveCount(1) // Note 2's, on its Frame in the second piece
+    await seek(page, 0.5)
+    await expect(page.locator('#marks .pin')).toHaveCount(0)
+  } finally {
+    await app.close()
+    remove(dir)
+  }
+})

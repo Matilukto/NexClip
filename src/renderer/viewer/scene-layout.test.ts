@@ -109,3 +109,49 @@ describe('Scene pieces', () => {
     expect(l.rows()[1]).toMatchObject({ len: BROKEN_LENGTH, error: expect.stringMatching(/a.html: starts at 4s/) })
   })
 })
+
+describe('Notes and Scene pieces', () => {
+  const pieces = [{ file: 'a.html', to: 2, total: 6 }, { file: 'a.html', from: 4, total: 6 }, { file: 'b.html', total: 2 }]
+  const cut = sceneLayout(pieces, 30)
+
+  it('a Note moves to the piece that holds its time', () => {
+    expect(cut.noteTime({ scene: 'a.html', sceneTime: 5 })).toBeCloseTo(3)
+    expect(cut.flag({ scene: 'a.html', sceneTime: 5 })).toBe('')
+  })
+
+  it('a Note on a removed part is cut from video, and has no time', () => {
+    expect(cut.noteTime({ scene: 'a.html', sceneTime: 3 })).toBeNaN()
+    expect(cut.flag({ scene: 'a.html', sceneTime: 3 })).toBe('cut from video')
+    expect(cut.flag({ scene: 'a.html', sceneTime: 3 }, { start: NaN, end: NaN })).toBe('cut from video')
+    expect(cut.flag({ scene: 'a.html', sceneTime: 7 })).toBe('past its Scene end')
+  })
+
+  it('restoring the whole list brings the Note back where it was', () => {
+    const note = { scene: 'a.html', sceneTime: 5 }
+    const gone = sceneLayout([pieces[0], pieces[2]], 30)
+    expect(gone.noteTime(note)).toBeNaN()
+    expect(sceneLayout(pieces, 30).noteTime(note)).toBe(cut.noteTime(note))
+  })
+
+  it('splitting a Scene does not break a span over a cut between Scenes', () => {
+    const split = sceneLayout([{ file: 'a.html', to: 1, total: 2 }, { file: 'a.html', from: 1, total: 2 }, { file: 'b.html', total: 2 }], 30)
+    const note = { scene: 'a.html', scenes: ['a.html', 'b.html'], sceneTime: 1.5 }
+    expect(split.noteTime(note)).toBeCloseTo(1.5)
+    expect(split.flag(note, { start: 1.5, end: 2.5 })).toBe('')
+    expect(split.scenesIn({ start: 0.5, end: 2.5 })).toEqual(['a.html', 'b.html'])
+    // The span's start is in the first of the split pieces, which is not the one next to b.html.
+    const early = { scene: 'a.html', scenes: ['a.html', 'b.html'], sceneTime: 0.5 }
+    expect(split.noteTime(early)).toBeCloseTo(0.5)
+    expect(split.flag(early, { start: 0.5, end: 2.5 })).toBe('')
+  })
+
+  it('a span that lost part of its content is partly cut', () => {
+    expect(cut.flag({ scene: 'a.html', sceneTime: 1.5 }, { start: 1.5, end: 2.5 })).toBe('partly cut')
+    expect(cut.flag({ scene: 'a.html', sceneTime: 1 }, { start: 1, end: 2 })).toBe('') // ends where the piece does
+  })
+
+  it('an older span on a Scene listed twice still resolves', () => {
+    const twice = sceneLayout([{ file: 'a.html', total: 1 }, { file: 'a.html', total: 1 }], 30)
+    expect(twice.flag({ scene: 'a.html', scenes: ['a.html', 'a.html'], sceneTime: 0.5 }, { start: 0.5, end: 1.5 })).toBe('')
+  })
+})
