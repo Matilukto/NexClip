@@ -7,13 +7,8 @@ on:
 
 jobs:
   check:
-    # Windows, the platform NexClip ships on, and macOS, which gets the .dmg. Electron e2e runs headed on both without a
-    # display server.
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    # Windows, the platform NexClip is used on. No Mac run: a private repo bills Mac minutes far higher.
+    runs-on: windows-latest
     timeout-minutes: 20 # a run takes 5 to 8; the 6 h default let a hung Mac e2e bill ~2 h (#141)
     steps:
       - uses: actions/checkout@v5
@@ -24,15 +19,12 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       # The audio mix tests and the export e2e need ffmpeg + ffprobe on PATH.
-      - if: runner.os == 'Windows'
-        run: choco install ffmpeg -y --no-progress
-      - if: runner.os == 'macOS'
-        run: brew install ffmpeg
+      - run: choco install ffmpeg -y --no-progress
       - run: npm test
       - run: npm run e2e
       - if: failure() || cancelled() # a job past timeout-minutes ends cancelled, not failed
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-results-${{ matrix.os }}
+          name: e2e-results
           path: test-results
           if-no-files-found: ignore

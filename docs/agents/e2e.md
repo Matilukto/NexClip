@@ -38,7 +38,7 @@ Each launch traces itself (`use.trace` never sees an Electron context). A failed
 `test-results/<test>/launch-<n>-trace.zip` (actions, DOM snapshots, renderer console; no screencast) and
 `launch-<n>.png` (the window at close, or when a timed-out test ends); a passing test leaves nothing
 (`preserveOutput: 'failures-only'`). Open one with `npx playwright show-trace <zip>`.
-On CI, a red `check` uploads `test-results` as `e2e-results-<os>`:
+On CI, a red `check` uploads `test-results` as `e2e-results`:
 find its id with `gh api repos/Matilukto/NexClip/actions/runs/<run>/artifacts --jq '.artifacts[] | "\(.id) \(.name)"'`,
 then `gh api repos/Matilukto/NexClip/actions/artifacts/<id>/zip > e2e.zip` (`gh run download` sometimes fails on the
 blob host).
@@ -92,9 +92,8 @@ without focus. Why it stays shown and on screen: the comment above it in `src/ma
 
 ## macOS
 
-CI runs the suite on `macos-latest` too (the Windows-only `hidden` and `logo` specs skip there), and on a private
-repo a Mac round is billed at 10x: the local run of the specs your change touches (Launching) is what keeps Mac
-rounds to one. Key presses: `src/e2e/mac-keys.test.ts` flags `Control+`, `Meta+`, `Home` and `End`, each with its
+CI runs on Windows only. To check a Mac, run the suite on one (the Windows-only `hidden` and `logo` specs skip there).
+Key presses: `src/e2e/mac-keys.test.ts` flags `Control+`, `Meta+`, `Home` and `End`, each with its
 Mac-safe key.
 
 - Paths the app reports from `tmpdir()` are realpaths (`/var` is `/private/var`): compare against
