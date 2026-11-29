@@ -489,10 +489,10 @@ main:has(> .timeline[hidden]) { grid-template-rows: minmax(0, 1fr); } /* no empt
 .note-lane button:focus-visible { outline: 1.5px solid var(--text); outline-offset: 2px; }
 .playhead { position: absolute; z-index: 3; top: 6px; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); pointer-events: none; }
 /* Pulled past an end of the Timeline it springs back on release (#78), critically damped: the drag carries no momentum.
-   Held, it follows the pointer with no transition. The playhead's 12 px head is PLAYHEAD_HALF in main.ts. */
+   Held, it follows the pointer with no transition. The playhead's 12 px head is PLAYHEAD_HALF in timeline-ui.ts. */
 .playhead { transition: translate var(--dur-m) var(--ease-spring); }
 .tl-track.held .playhead, .lanes > .held > * { transition: none; }
-/* --scrolled (main.ts): the playhead's head stays in view while the rows scroll */
+/* --scrolled (timeline-ui.ts): the playhead's head stays in view while the rows scroll */
 .playhead::before { content: ''; position: absolute; top: var(--scrolled, 0px); left: -5px; border: 6px solid transparent; border-top-color: var(--accent); }
 
 /* Notes (docs/design/look.md): marks over the Frame, popover at the Mark, list on the right */
