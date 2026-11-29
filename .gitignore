@@ -1,0 +1,13 @@
+node_modules/
+dist/
+out/
+.env
+.env.*
+# Local Claude Code files
+.claude/skills/
+.claude/settings.local.json
+.claude/worktrees/
+test-results/
+playwright-report/
+.scratch/
+release/

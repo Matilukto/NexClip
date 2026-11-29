@@ -1,0 +1,71 @@
+{
+  "name": "nexclip",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Desktop video editor where Claude writes every scene as code",
+  "license": "MIT",
+  "main": "out/main/index.js",
+  "engines": {
+    "node": "^24.0.0 || >=26.0.0"
+  },
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --dir src",
+    "e2e": "electron-vite build && playwright test",
+    "shot": "electron-vite build && node scripts/shot.mjs",
+    "shot:states": "electron-vite build && node scripts/shot-states.mjs",
+    "dist": "electron-vite build && electron-builder --publish never",
+    "smoke:packaged": "node scripts/smoke-packaged.mjs"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.6",
+    "electron": "^45.4.1",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "mediabunny": "^1.66.2",
+    "three": "0.185.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
+  },
+  "productName": "NexClip",
+  "author": "Matt Tyrone De Leon",
+  "build": {
+    "appId": "com.matilukto.nexclip",
+    "directories": {
+      "output": "release"
+    },
+    "asar": false,
+    "files": [
+      "out/**",
+      "skills/nexclip/**",
+      "resources/logo/**"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "resources/logo/nexclip.ico"
+    },
+    "nsis": {
+      "artifactName": "${productName}-Setup-${version}.${ext}",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "resources/logo/nexclip-512.png",
+      "identity": "-"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "Matilukto",
+      "repo": "NexClip"
+    }
+  }
+}

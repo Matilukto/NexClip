@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" role="img" aria-label="NexClip">
+  <!-- NexClip mark (docs/design/logo.md): a play triangle cut by an N-shaped path, on a navy tile. -->
+  <rect width="640" height="640" rx="140" fill="#10133d"/>
+  <defs><linearGradient id="nc" gradientUnits="userSpaceOnUse" x1="250" y1="175" x2="440" y2="375"><stop offset="0" stop-color="#25b3cb"/><stop offset="1" stop-color="#4c519c"/></linearGradient></defs>
+  <path fill="url(#nc)" d="M190 151C190 126 216 112 238 125L480 264L287 375V264C287 238 258 221 236 233L190 259Z"/><path fill="url(#nc)" d="M190 314L239 286V396C239 423 268 440 291 427L529 292C539 298 546 308 546 320C546 332 539 342 529 348L238 516C217 528 190 513 190 489Z"/>
+</svg>
