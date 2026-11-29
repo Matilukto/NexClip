@@ -1,10 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { boxOf } from './box'
 import { answerSave, launch } from './launch'
 import { scenePixel } from './scene-pixel'
+import { wav } from './wav'
 
 const RGB = { red: [255, 0, 0], green: [0, 255, 0], blue: [0, 0, 255] }
 
@@ -34,6 +36,11 @@ const frames = (out: string) =>
 const pixelAt = (out: string, n: number) => [
   ...execFileSync('ffmpeg', ['-v', 'error', '-i', out, '-vf', `select=eq(n\\,${n}),crop=2:2:0:0`, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { timeout: 30_000 }).subarray(0, 3),
 ]
+// Loudest sample in dBFS between two times of the file's sound; -Infinity for digital silence.
+const loudest = (out: string, from: number, to: number) => {
+  const { stderr } = spawnSync('ffmpeg', ['-hide_banner', '-i', out, '-map', '0:a', '-af', `atrim=${from}:${to},volumedetect`, '-f', 'null', '-'], { encoding: 'utf8', timeout: 30_000 })
+  return Number(/max_volume: (\S+) dB/.exec(stderr)![1].replace('-inf', '-Infinity'))
+}
 const near = (px: number[], rgb: number[]) => px.every((v, i) => Math.abs(v - rgb[i]) < 40)
 
 // At 1080x1080 the default Export is the Design size, drawn by the viewer's own pages; at 100x100 each Scene opens again.
@@ -103,5 +110,27 @@ test('a Note on a part cut from the video keeps its list row, with no Timeline m
   } finally {
     await app.close()
     remove(dir)
+  }
+})
+
+test("a cut sound shows and exports only its kept part", async () => {
+  const dir = project(100, ["a.html"])
+  const outDir = mkdtempSync(join(tmpdir(), "nexclip-pieces-out-"))
+  const out = join(outDir, "out.mp4")
+  // 3 s of tone, of which the second second plays, from the start of the 3 s video.
+  writeFileSync(join(dir, "tone.wav"), wav(3))
+  writeFileSync(join(dir, "project.json"), JSON.stringify({ size: { w: 100, h: 100 }, fps: 30, scenes: ["a.html"], audio: [{ file: "tone.wav", start: 0, from: 1, to: 2 }] }))
+  const { app, page } = await launch({ project: dir, onLaunch: answerSave(out) })
+  try {
+    await expect(page.locator("#lanes .lane > svg")).toHaveCount(1)
+    const [lane, track] = [await boxOf(page.locator("#lanes .lane")), await boxOf(page.locator("#tl-track"))]
+    expect(Math.abs(lane.width - track.width / 3)).toBeLessThan(2)
+    await page.locator("#export").click()
+    await expect(page.locator("#export-status")).toHaveText(/^Exported /, { timeout: 90_000 })
+    expect(loudest(out, 0.1, 0.9)).toBeGreaterThan(-30)
+    expect(loudest(out, 1.2, 2.9)).toBeLessThan(-60)
+  } finally {
+    await app.close()
+    remove(dir, outDir)
   }
 })

@@ -4,7 +4,7 @@ import { createTransport } from './viewer/transport'
 import { frameAt, frameCount } from './viewer/project-time'
 import { pieceFrames, sceneLayout } from './viewer/scene-layout'
 import { wireTimeline } from './timeline/timeline-ui'
-import { createAudio, loadLanes, type Lane } from './viewer/audio'
+import { applyLanes, createAudio, loadLanes, type Lane } from './viewer/audio'
 import { canEncodeVideo, exportVideo } from './export/export-video'
 import { DEFAULT_RESOLUTION, exportResolutions, type ExportResolution } from './export/resolution'
 import { wireNotes } from './notes/notes-ui'
@@ -268,11 +268,13 @@ async function openProject(dir: string, opened: Project & { name: string }, sess
     const me = ++audioLoads
     const list = project.audio
     const have = new Map(keep ? decoded.map((l) => [l.file, l]) : [])
-    const fresh = await loadLanes(audio.context, list.filter((a) => !have.has(a.file)), projectUrl)
+    // Each file once, however many pieces play it.
+    const missing = new Map(list.filter((a) => !have.has(a.file)).map((a) => [a.file, a]))
+    const fresh = await loadLanes(audio.context, [...missing.values()], projectUrl)
     if (me !== audioLoads) return
     if (!keep) fullPending = false
     for (const l of fresh) have.set(l.file, l)
-    const lanes = (decoded = list.map((a) => ({ ...have.get(a.file)!, ...a })))
+    const lanes = (decoded = applyLanes(list, have))
     audio.setLanes(lanes)
     if (tr.playing) audio.play(tr.time) // decoded while playing: join in at the Frame on screen
     mute.hidden = !lanes.length

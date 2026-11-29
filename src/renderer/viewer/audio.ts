@@ -3,6 +3,18 @@ import type { Audio } from './project'
 /** An Audio file of the open Project: decoded (buffer) or failed (error), never both. */
 export type Lane = Audio & { buffer?: AudioBuffer; error?: string }
 
+/** The part of a sound file, `duration` seconds long, that plays: from `from` seconds into it, for `len` (0: nothing). */
+export function soundSpan({ from = 0, to }: Audio, duration: number) {
+  return { from, len: Math.max(0, Math.min(to ?? duration, duration) - from) }
+}
+
+/** project.json's list as lanes. A decoded lane gives only its buffer or error: from and to are the list's, even gone. */
+export const applyLanes = (list: Audio[], decoded: Map<string, Lane>): Lane[] =>
+  list.map((a) => {
+    const { buffer, error } = decoded.get(a.file) ?? {}
+    return { ...a, ...(buffer && { buffer }), ...(error && { error }) }
+  })
+
 /** Plays the Audio files in step with the transport: play(t) schedules every file against Project time t, stop() silences. */
 export function createAudio(ctx: AudioContext) {
   const master = ctx.createGain()
@@ -27,15 +39,19 @@ export function createAudio(ctx: AudioContext) {
       stop()
       const now = ctx.currentTime
       const lag = ctx.outputLatency || 0 // a sample started now is heard this much later, when the video is further on
-      for (const { buffer, start, volume } of lanes) {
-        const into = t + lag - start // seconds into the file; negative: it starts later
-        if (!buffer || into >= buffer.duration) continue
+      for (const lane of lanes) {
+        const { buffer, start, volume } = lane
+        if (!buffer) continue
+        const { from, len } = soundSpan(lane, buffer.duration)
+        const into = t + lag - start // seconds into the piece; negative: it starts later
+        if (into >= len) continue
+        const skip = Math.max(0, into)
         const src = ctx.createBufferSource()
         const gain = ctx.createGain()
         src.buffer = buffer
         gain.gain.value = volume
         src.connect(gain).connect(master)
-        src.start(now + Math.max(0, -into), Math.max(0, into))
+        src.start(now + Math.max(0, -into), from + skip, len - skip)
         sources.push(src)
       }
     },

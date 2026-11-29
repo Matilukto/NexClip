@@ -2,7 +2,7 @@ import type { Audio } from '../viewer/project'
 import type { createTransport } from '../viewer/transport'
 import { frameAt, frameCount } from '../viewer/project-time'
 import { follow, rubberband, rulerTicks, unrubberband, zoomAt, zoomed } from '../viewer/timeline'
-import { peaks, wavePath, type Lane } from '../viewer/audio'
+import { peaks, soundSpan, wavePath, type Lane } from '../viewer/audio'
 import type { wireNotes } from '../notes/notes-ui'
 import { AUDIO_FILE_TYPE } from '../files/files-ui'
 import { $ } from '../dom'
@@ -81,15 +81,19 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         remove.addEventListener('pointerdown', (e) => e.stopPropagation()) // the track would seek
         remove.addEventListener('click', () => removeLane(i, lane.file))
         const el = row.appendChild(laneControl(lane, i))
-        const text = lane.error ?? lane.file
+        const span = lane.buffer && soundSpan(lane, lane.buffer.duration)
+        // A piece that starts past its file's end plays nothing; it says why, as wide as a bad file, so it can be reached.
+        const text = lane.error ?? (span && !span.len ? `${lane.file}: starts at ${span.from}s, but the sound is only ${lane.buffer!.duration.toFixed(2)}s long` : lane.file)
         // Starting at or after the video's end it is never heard; it spans the row so it and its error stay visible.
         const late = lane.start >= duration
-        const length = late ? duration : (lane.buffer?.duration ?? duration - lane.start) // a bad file runs to the end, so its error shows
+        const length = late ? duration : (span?.len || duration - lane.start) // a bad file or piece runs to the end, so its error shows
         const left = late ? 0 : lane.start * px
         el.style.left = remove.style.left = `${left}px`
         el.style.width = `${length * px}px`
-        if (wave && !late)
-          el.innerHTML = `<svg viewBox="0 -1 ${wave.n} 2" width="${length * px}" preserveAspectRatio="none" aria-hidden="true"><path d="${wave.d}" /></svg>`
+        // The waveform shows the kept part: its slice of the buckets over the whole file.
+        const perSecond = wave && lane.buffer ? wave.n / lane.buffer.duration : 0
+        if (wave && span?.len && !late)
+          el.innerHTML = `<svg viewBox="${span.from * perSecond} -1 ${span.len * perSecond} 2" width="${length * px}" preserveAspectRatio="none" aria-hidden="true"><path d="${wave.d}" /></svg>`
         label(el, late ? `${text} · starts at ${lane.start}s, after the video ends` : text, !!lane.error)
         return row
       }),
