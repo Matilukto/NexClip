@@ -159,3 +159,43 @@ test('Notes actions stay inside the panel at every width, with no sideways scrol
     remove(dir)
   }
 })
+
+test('the drop line paints over the fixed top of the Timeline', async () => {
+  const dir = project()
+  const { app, page } = await launch({ project: dir })
+  try {
+    // What is on top where the line crosses the Scene strip. The line takes no pointer, so it is let take one to be found.
+    const onTop = () =>
+      page.evaluate(() => {
+        const line = document.getElementById('drop-at')!
+        line.hidden = false
+        line.style.left = '40px'
+        line.style.pointerEvents = 'auto'
+        const r = line.getBoundingClientRect()
+        const strip = document.getElementById('strips')!.getBoundingClientRect()
+        return document.elementFromPoint(r.left + r.width / 2, strip.top + strip.height / 2)?.id
+      })
+    await expect.poll(onTop).toBe('drop-at')
+  } finally {
+    await app.close()
+    remove(dir)
+  }
+})
+
+test('a shaky click on a divider in a small window keeps the saved size', async () => {
+  const dir = project()
+  const { app, page } = await launch({ project: dir })
+  try {
+    await page.setViewportSize({ width: 1800, height: 1000 })
+    await drag(page, '#split-notes', -600, 0)
+    await expect.poll(width(page, '.notes')).toBe(480)
+    await page.setViewportSize({ width: 1000, height: 700 })
+    await expect.poll(width(page, '.notes')).toBe(290)
+    await drag(page, '#split-notes', -2, 0) // a click with a little jitter
+    await page.setViewportSize({ width: 1800, height: 1000 })
+    await expect.poll(width(page, '.notes')).toBe(480)
+  } finally {
+    await app.close()
+    remove(dir)
+  }
+})

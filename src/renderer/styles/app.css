@@ -703,7 +703,7 @@ main:has(> .timeline[hidden]) { grid-template-rows: minmax(0, 1fr); } /* no empt
 #file-list button svg, .lanes .remove svg { width: var(--control-icon-small); height: var(--control-icon-small); }
 #file-list button:focus-visible, .files .filter:focus-visible, .lanes .remove:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
 .files.dropping, .timeline.dropping { border-color: var(--accent); }
-.drop-at { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--accent); pointer-events: none; }
+.drop-at { position: absolute; z-index: 3; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--accent); pointer-events: none; }
 /* A file the list did not have comes down into its row (#81); rows already listed stay as they are. */
 #file-list li { transition: opacity var(--dur-s) var(--ease-out), translate var(--dur-s) var(--ease-spring); }
 @starting-style { #file-list li.new { opacity: 0; translate: 0 -6px; } }

@@ -6,6 +6,7 @@ const STEP = 10 // px an arrow key moves a divider
 const BIG_STEP = 50 // with Shift
 const AUTO_SHARE = 0.4 // of main's height: as tall as the automatic Timeline gets
 const ROW = 46 // px: a sound row and its margin (app.css .lanes > div)
+const NEAR = 4 // px: a shorter move is a click, which must not overwrite a saved size a small window shows less of
 
 // Storage may be blocked or empty: the layout then just uses its defaults.
 const read = () => {
@@ -132,7 +133,7 @@ export function wireDividers(main: HTMLElement) {
 
   for (const s of specs) {
     const el = $(s.id)
-    let drag: { at: number; size: number } | null = null
+    let drag: { at: number; size: number; far?: boolean } | null = null
     const along = (e: PointerEvent) => (s.axis === 'x' ? e.clientX : e.clientY)
     el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return
@@ -142,7 +143,9 @@ export function wireDividers(main: HTMLElement) {
       el.classList.add('held')
     })
     el.addEventListener('pointermove', (e) => {
-      if (drag && along(e) !== drag.at) set(s, drag.size + (along(e) - drag.at) * s.grows)
+      if (!drag) return
+      const moved = along(e) - drag.at
+      if ((drag.far ||= Math.abs(moved) >= NEAR)) set(s, drag.size + moved * s.grows)
     })
     el.addEventListener('lostpointercapture', () => {
       drag = null
