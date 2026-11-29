@@ -33,7 +33,7 @@ const bridge = {
       ipcRenderer.invoke('project:drop', files.map((f) => webUtils.getPathForFile(f)), mayOpen),
     openRecent: (dir: string): Promise<string | undefined> => ipcRenderer.invoke('project:open-recent', dir),
     // Resolves true when project.json had changed on disk since the app last wrote it: read it again.
-    setAudio: (list: unknown): Promise<boolean> => ipcRenderer.invoke('project:audio', list),
+    setTimeline: (base: unknown, next: unknown): Promise<boolean> => ipcRenderer.invoke('project:timeline', base, next),
   },
   files: {
     list: (): Promise<string[]> => ipcRenderer.invoke('files:list'),

@@ -4,6 +4,8 @@ export type ScenePiece = { file: string; from?: number; to?: number }
 /** An Audio file: `file` inside the Project folder, played from `start` (Project time) at `volume` 0..1; `from` and `to` (seconds inside the file) keep part of it. */
 export type Audio = { file: string; start: number; volume: number; from?: number; to?: number }
 export type Project = { name?: string; size: Size; fps: 30 | 60; scenes: ScenePiece[]; audio: Audio[] }
+/** What the Timeline edits: the two lists of project.json the app writes. */
+export type Timeline = Pick<Project, 'scenes' | 'audio'>
 
 /** How project.json lists a Scene piece: a whole Scene by its file name alone. */
 export const serializeScene = (p: ScenePiece): string | ScenePiece => (p.from === undefined && p.to === undefined ? p.file : p)

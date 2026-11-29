@@ -1,7 +1,7 @@
 import type { Settings, Theme } from '../main/settings'
 import type { Checks, Media } from '../main/setup-checks'
 import type { UpdateStatus } from '../main/update-status'
-import type { Audio } from './viewer/project'
+import type { Audio, Timeline } from './viewer/project'
 
 /** What main offers the app page (src/preload/index.ts). */
 export type Bridge = {
@@ -12,8 +12,8 @@ export type Bridge = {
     /** A drop on the window: one folder opens as a Project, files are copied into the open one. Resolves to a message. */
     drop(files: File[], mayOpen: boolean): Promise<string | undefined>
     openRecent(dir: string): Promise<string | undefined>
-    /** Writes project.json's audio list. True: the file had changed on disk, read it again. */
-    setAudio(list: Audio[]): Promise<boolean>
+    /** Saves project.json's scenes and audio; refused if they changed on disk since `base`. True: read the file again. */
+    setTimeline(base: Timeline, next: Timeline): Promise<boolean>
   }
   /** The open Project's files ('/'-separated). choose copies picked files in and resolves to a message. */
   files: {

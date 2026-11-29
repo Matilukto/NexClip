@@ -1,4 +1,4 @@
-import { parseProject, type Audio, type Project, type ScenePiece, type Size } from './viewer/project'
+import { parseProject, type Project, type ScenePiece, type Size, type Timeline } from './viewer/project'
 import { openScene, type SceneWindow } from './viewer/scene'
 import { createTransport } from './viewer/transport'
 import { frameAt, frameCount } from './viewer/project-time'
@@ -228,7 +228,7 @@ async function openProject(dir: string, opened: Project & { name: string }, sess
   new ResizeObserver(() => slots.forEach((s) => fit(project.size, s.frame))).observe(view)
   const audio = createAudio(new AudioContext()) // one per page: switching Projects reloads the page
   const tr = wireTransport(project.fps, render, audio)
-  const tl = wireTimeline(project.fps, tr, { list: () => project.audio, edit: (list) => void saveAudio(list) })
+  const tl = wireTimeline(project.fps, tr, { list: () => project.audio, edit: (list) => void saveTimeline({ scenes: project.scenes, audio: list }) })
   // A Note finds its Frame by Scene + Scene time, so it stays put when Claude re-orders the Scenes; a span by its start.
   const notes = wireNotes({
     size: project.size,
@@ -286,27 +286,28 @@ async function openProject(dir: string, opened: Project & { name: string }, sess
     dir,
     scenes: sceneFiles,
     audio: () => project.audio.map((a) => a.file),
-    place: (file) => saveAudio([...project.audio, { file, start: frameAt(tr.time, project.fps) / project.fps, volume: 1 }]),
+    place: (file) => saveTimeline({ scenes: project.scenes, audio: [...project.audio, { file, start: frameAt(tr.time, project.fps) / project.fps, volume: 1 }] }),
   })
-  // The Timeline's edits: shown at once, then written to project.json by main, which merges them into the file on disk.
-  // A re-read keeps the page's own list when an edit was being written or was made while it read: the disk it read may
-  // hold an older edit.
-  let audioWrites = 0
-  let audioEdits = 0
-  const saveAudio = async (list: Audio[]) => {
+  // The Timeline's edits: shown at once, then written to project.json by main, which merges them into the file on disk,
+  // unless someone else changed the lists the edit started from. A re-read keeps the page's own lists when an edit was
+  // being written or was made while it read: the disk it read may hold an older edit.
+  let writes = 0
+  let edits = 0
+  const saveTimeline = async (next: Timeline) => {
     if (projectError) return files.say('project.json has an error. Fix it, save, then try again') // main would refuse it too
-    project = { ...project, audio: list }
+    const base: Timeline = { scenes: project.scenes, audio: project.audio }
+    project = { ...project, ...next }
     void loadAudio(true)
     void files.refresh()
-    audioEdits++
-    audioWrites++
+    edits++
+    writes++
     try {
-      if (await nexclip.project.setAudio(list)) queueSave('project.json') // changed on disk meanwhile: take it whole
+      if (await nexclip.project.setTimeline(base, next)) queueSave('project.json') // changed on disk meanwhile: take it whole
     } catch (e) {
       files.say(errorText(e))
-      queueSave('project.json') // the list on disk comes back
+      queueSave('project.json') // the lists on disk come back
     } finally {
-      audioWrites--
+      writes--
     }
   }
 
@@ -362,12 +363,12 @@ async function openProject(dir: string, opened: Project & { name: string }, sess
     saved.clear()
     if (changed.includes('project.json')) {
       try {
-        const [writing, edits] = [audioWrites, audioEdits]
+        const [writing, edited] = [writes, edits]
         const next = (await readProject(dir))!
         if (next === SET_UP) throw new Error(`No project.json in ${folderName(dir)}`) // deleted: the last good Project keeps playing
         // shortcut: a new Design size or fps reopens the page; rebuild in place if that turns out common.
         if (next.size.w !== project.size.w || next.size.h !== project.size.h || next.fps !== project.fps) return location.reload()
-        project = writing || audioWrites || edits !== audioEdits ? { ...next, audio: project.audio } : next
+        project = writing || writes || edited !== edits ? { ...next, scenes: project.scenes, audio: project.audio } : next
         projectError = undefined
         projectState = 'ready'
       } catch (e) {
