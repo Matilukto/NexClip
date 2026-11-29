@@ -612,7 +612,7 @@ main:has(> .timeline[hidden]) { grid-template-rows: minmax(0, 1fr); } /* no empt
 .notes > p b { color: var(--text); }
 #notes-status:empty { display: none; }
 #notes-status { color: var(--accent); }
-#note-list { list-style: none; margin: 0; padding: 8px; display: grid; gap: 4px; align-content: start; overflow: auto; }
+#note-list { list-style: none; margin: 0; padding: 8px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; align-content: start; overflow: auto; }
 #note-list li { border-radius: 12px; }
 #note-list li:hover, #note-list li.here { background: var(--panel-2); }
 #note-list .jump {
@@ -633,7 +633,7 @@ main:has(> .timeline[hidden]) { grid-template-rows: minmax(0, 1fr); } /* no empt
 #note-list .text { display: grid; min-width: 0; }
 #note-list .said { overflow-wrap: anywhere; }
 #note-list .eyebrow { letter-spacing: var(--track-mono); text-transform: none; }
-.notes .acts { display: flex; gap: var(--control-gap); padding: 0 10px 9px 42px; }
+.notes .acts { display: flex; flex-wrap: wrap; gap: var(--control-gap); padding: 0 8px 9px 10px; } /* in one row at the default width, wrapping when narrower */
 
 /* Done Notes (#16): the pin turns into a check, the Note dims. A Note past its Scene's end says so in accent. */
 .pin.done svg { stroke-width: 3; }

@@ -131,3 +131,31 @@ test('eight sound rows scroll under a fixed ruler and Scene strip; the preview k
     remove(dir)
   }
 })
+
+test('Notes actions stay inside the panel at every width, with no sideways scroll', async () => {
+  const dir = project()
+  const note = (n: number, done: boolean) => ({ n, text: 'The beam sweeps too fast, slow it down', done, scene: 'a.html', sceneTime: 0.5, time: 0.5, frame: 15, point: { x: 50, y: 50 }, created: '2026-11-30T00:00:00Z', updated: '2026-11-30T00:00:00Z' })
+  writeFileSync(join(dir, 'notes.json'), JSON.stringify({ version: 1, next: 3, notes: [note(1, true), note(2, false)] }))
+  const { app, page } = await launch({ project: dir })
+  try {
+    await page.setViewportSize({ width: 1000, height: 700 })
+    await expect(page.locator('#note-list li')).toHaveCount(2)
+    const fits = () =>
+      page.locator('#note-list').evaluate((list) => {
+        const edge = list.getBoundingClientRect()
+        const out = [...list.querySelectorAll('.acts button')].filter((b) => {
+          const r = b.getBoundingClientRect()
+          return r.left < edge.left - 0.5 || r.right > edge.left + list.clientWidth + 0.5
+        })
+        return { sideways: list.scrollWidth - list.clientWidth, outside: out.length }
+      })
+    const ok = { sideways: 0, outside: 0 }
+    await expect.poll(fits).toEqual(ok) // the default width, 290
+    await drag(page, '#split-notes', 300, 0)
+    await expect.poll(width(page, '.notes')).toBe(240)
+    await expect.poll(fits).toEqual(ok)
+  } finally {
+    await app.close()
+    remove(dir)
+  }
+})
