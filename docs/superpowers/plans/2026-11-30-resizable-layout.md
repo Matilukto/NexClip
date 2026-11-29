@@ -273,3 +273,25 @@ test('eight sound rows scroll under a fixed ruler and Scene strip; the preview k
 - [ ] **Step 6: Full check and commit** — `npm run typecheck && npm test && npm run e2e` → PASS. `git add src scripts && git commit -m "feat: sound rows scroll in a resizable Timeline"`
 
 - [ ] **Step 7: Hand to the owner.** The owner tries it with `npm run dev` before Stage 2 begins.
+
+---
+
+### Task 4: Notes actions are never cut off
+
+Added on the owner's request: at the default Notes width, a Note's Delete button is clipped and the list scrolls
+sideways.
+
+**Files:**
+- Modify: `src/renderer/styles/app.css` (`.notes`, `#note-list`, `.notes .acts`)
+- Test: `src/e2e/resize.e2e.ts`
+
+**Interfaces:**
+- Consumes: Task 2's Notes width (240 to 480 px).
+
+- [ ] **Step 1: Add the failing test.** A Project whose `notes.json` holds one done and one open point Note. At window
+  width 1000 and Notes widths 240 (drag `#split-notes` right) and 290 (double-click it): `#note-list` has
+  `scrollWidth <= clientWidth`, and every `.notes .acts button` lies inside `#note-list`'s left and right edges.
+- [ ] **Step 2: Run** `npx electron-vite build && npx playwright test src/e2e/resize.e2e.ts` → FAIL.
+- [ ] **Step 3: Implement** in CSS only, so the buttons fit or wrap within the panel at every allowed width.
+- [ ] **Step 4: Run** it again, then `npx playwright test src/e2e/notes.e2e.ts src/e2e/layout.e2e.ts` → PASS.
+- [ ] **Step 5: Commit** `fix: Notes actions stay inside the panel`
