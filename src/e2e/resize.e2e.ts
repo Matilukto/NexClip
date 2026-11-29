@@ -1,0 +1,98 @@
+import { expect, test, type Page } from '@playwright/test'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { launch } from './launch'
+import { wav } from './wav'
+
+function project(sounds = 0) {
+  const dir = mkdtempSync(join(tmpdir(), 'nexclip-resize-'))
+  const audio = Array.from({ length: sounds }, (_, i) => ({ file: `t${i}.wav`, start: 0, volume: 1 }))
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 108, h: 192 }, fps: 30, scenes: ['a.html'], audio }))
+  writeFileSync(join(dir, 'a.html'), '<canvas id="c" width="108" height="192"></canvas><script>window.TOTAL = 2; window.renderAt = () => {}</script>')
+  for (const a of audio) writeFileSync(join(dir, a.file), wav(1))
+  return dir
+}
+const remove = (...dirs: string[]) => dirs.forEach((d) => rmSync(d, { recursive: true, force: true, maxRetries: 10 }))
+// NaN while an element has no box yet, so a poll retries instead of throwing.
+const box = async (page: Page, s: string) => (await page.locator(s).boundingBox()) ?? { x: NaN, y: NaN, width: NaN, height: NaN }
+const width = (page: Page, s: string) => async () => Math.round((await box(page, s)).width)
+async function drag(page: Page, s: string, dx: number, dy: number) {
+  const b = await box(page, s)
+  const [x, y] = [b.x + b.width / 2, b.y + b.height / 2]
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + dx, y + dy, { steps: 8 })
+  await page.mouse.up()
+}
+
+test('each divider resizes its panel, arrow keys work, double-click restores, sizes survive a restart', async () => {
+  const dir = project(1)
+  const user = mkdtempSync(join(tmpdir(), 'nexclip-resize-user-'))
+  let run = await launch({ project: dir, userData: user })
+  try {
+    const { page } = run
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await expect(page.locator('#lanes > div')).toHaveCount(1)
+    await drag(page, '#split-side', 60, 0)
+    await expect.poll(width(page, '.side')).toBe(300)
+    await drag(page, '#split-notes', -60, 0)
+    await expect.poll(width(page, '.notes')).toBe(350)
+    const before = (await box(page, '#timeline')).height
+    await drag(page, '#split-timeline', 0, -80) // up, across the Scene iframe: the drag must not be lost
+    await expect.poll(async () => Math.abs((await box(page, '#timeline')).height - before - 80)).toBeLessThanOrEqual(1)
+
+    const frame = await page.locator('#frame-no').textContent()
+    await page.locator('#split-side').focus()
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(width(page, '.side')).toBe(310)
+    expect(await page.locator('#frame-no').textContent()).toBe(frame) // the arrow resized, it did not step a Frame
+    await page.locator('#split-notes').dblclick()
+    await expect.poll(width(page, '.notes')).toBe(290)
+
+    await run.app.close()
+    run = await launch({ project: dir, userData: user })
+    await run.page.setViewportSize({ width: 1440, height: 900 })
+    await expect.poll(width(run.page, '.side')).toBe(310)
+  } finally {
+    await run.app.close()
+    remove(dir, user)
+  }
+})
+
+test('large sizes shrink to fit 1000x700 and come back when there is room', async () => {
+  const dir = project(1)
+  const { app, page } = await launch({ project: dir })
+  try {
+    await page.setViewportSize({ width: 1800, height: 1000 })
+    await drag(page, '#split-side', 600, 0)
+    await drag(page, '#split-notes', -600, 0)
+    await expect.poll(width(page, '.side')).toBe(420)
+    await expect.poll(width(page, '.notes')).toBe(480)
+    await page.setViewportSize({ width: 1000, height: 700 })
+    await expect(async () => {
+      expect((await box(page, '#view')).width).toBeGreaterThanOrEqual(389)
+      expect((await box(page, '#view')).height).toBeGreaterThanOrEqual(299)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    }).toPass({ timeout: 5000 })
+    await page.setViewportSize({ width: 1800, height: 1000 })
+    await expect.poll(width(page, '.side')).toBe(420)
+    await expect.poll(width(page, '.notes')).toBe(480)
+  } finally {
+    await app.close()
+    remove(dir)
+  }
+})
+
+test('no Timeline divider in Set-up state', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nexclip-resize-empty-'))
+  const { app, page } = await launch({ project: dir, waitForExport: false })
+  try {
+    await expect(page.locator('#tl-waiting')).toBeVisible({ timeout: 15_000 })
+    await expect(page.locator('#split-side')).toBeVisible()
+    await expect(page.locator('#split-timeline')).toBeHidden()
+  } finally {
+    await app.close()
+    remove(dir)
+  }
+})

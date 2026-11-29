@@ -19,8 +19,10 @@ import { fillIcons, icon } from './icons'
 import { wireSetup } from './setup/setup-ui'
 import { ffmpegDetail } from './setup/setup'
 import { openVideo } from './video/nc-video'
+import { wireDividers } from './layout/dividers'
 
 fillIcons()
+wireDividers($('main'))
 Object.assign(window, { nexclipVideo: openVideo }) // what a Scene's /nc-video.js calls (ADR 0007)
 const stage = $('stage')
 const view = $('view')
