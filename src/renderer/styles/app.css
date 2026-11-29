@@ -392,8 +392,16 @@ body:has(> #setup:not([hidden])) > main { visibility: hidden; }
 main:has(> .timeline[hidden]) { grid-template-rows: minmax(0, 1fr); } /* no empty row gap before a Project opens */
 .zoom { margin-left: auto; display: flex; gap: var(--control-gap); }
 .zoom #zoom-fit { width: auto; padding: 0 var(--control-pad-x-small); margin-left: var(--control-gap); font: 500 var(--control-font)/var(--lead-label) var(--sans); }
-.tl-scroll { overflow-x: scroll; overflow-y: hidden; padding: 6px 14px 12px; } /* always a scrollbar, so zooming never changes the height */
-.tl-scroll::-webkit-scrollbar { height: 8px; }
+/* A column, so the rows scroll in what the title bar leaves */
+.timeline { display: flex; flex-direction: column; }
+.timeline > .titlebar { flex: none; }
+/* Always a sideways scrollbar, so zooming never changes the height; the other one's room is kept, so fit() holds still.
+   scroll-padding: a row scrolled into view lands below the fixed top (.tl-head, about 140 px). */
+.tl-scroll { flex: 1; min-height: 0; overflow-x: scroll; overflow-y: auto; scrollbar-gutter: stable; scroll-padding: 144px 0 6px; padding: 0 14px 12px; }
+.tl-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+/* The ruler, Note markers and Scene strip stay while the sound rows scroll under them */
+/* --panel over the solid ground, as Glass's panels are see-through */
+.tl-head { position: sticky; top: 0; z-index: 2; padding-top: 6px; background: linear-gradient(var(--panel), var(--panel)), var(--bg); }
 .tl-scroll::-webkit-scrollbar-thumb { background: var(--frame); border-radius: 4px; }
 .tl-track { position: relative; cursor: pointer; touch-action: none; user-select: none; }
 .ruler { position: relative; height: 22px; border-bottom: 1px solid var(--frame); }
@@ -479,12 +487,13 @@ main:has(> .timeline[hidden]) { grid-template-rows: minmax(0, 1fr); } /* no empt
 .note-lane .draft { border-color: var(--text); pointer-events: none; }
 .note-lane .marker.draft { background: var(--text); }
 .note-lane button:focus-visible { outline: 1.5px solid var(--text); outline-offset: 2px; }
-.playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); pointer-events: none; }
+.playhead { position: absolute; z-index: 3; top: 6px; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); pointer-events: none; }
 /* Pulled past an end of the Timeline it springs back on release (#78), critically damped: the drag carries no momentum.
    Held, it follows the pointer with no transition. The playhead's 12 px head is PLAYHEAD_HALF in main.ts. */
 .playhead { transition: translate var(--dur-m) var(--ease-spring); }
 .tl-track.held .playhead, .lanes > .held > * { transition: none; }
-.playhead::before { content: ''; position: absolute; top: 0; left: -5px; border: 6px solid transparent; border-top-color: var(--accent); }
+/* --scrolled (main.ts): the playhead's head stays in view while the rows scroll */
+.playhead::before { content: ''; position: absolute; top: var(--scrolled, 0px); left: -5px; border: 6px solid transparent; border-top-color: var(--accent); }
 
 /* Notes (docs/design/look.md): marks over the Frame, popover at the Mark, list on the right */
 .marks { position: absolute; inset: 0; z-index: 1; pointer-events: none; }

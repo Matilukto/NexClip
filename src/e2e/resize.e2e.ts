@@ -96,3 +96,38 @@ test('no Timeline divider in Set-up state', async () => {
     remove(dir)
   }
 })
+
+test('eight sound rows scroll under a fixed ruler and Scene strip; the preview keeps its room', async () => {
+  const dir = project(8)
+  const { app, page } = await launch({ project: dir })
+  try {
+    await expect(page.locator('#lanes > div')).toHaveCount(8)
+    for (const size of [{ width: 1440, height: 900 }, { width: 1000, height: 700 }]) {
+      await page.setViewportSize(size)
+      await expect.poll(async () => (await box(page, '#view')).height).toBeGreaterThanOrEqual(299)
+    }
+    const strip = (await box(page, '#strips')).y
+    const last = page.locator('#lanes > div').nth(7).locator('.lane')
+    await page.locator('#lanes > div').nth(6).locator('.lane').focus()
+    await page.keyboard.press('Tab') // the last row's remove button
+    await page.keyboard.press('Tab') // the last row's block: the keyboard's way in
+    await expect(last).toBeFocused()
+    await expect(last).toBeInViewport({ ratio: 1 })
+    expect(Math.abs((await box(page, '#strips')).y - strip)).toBeLessThanOrEqual(1) // the Scene strip stayed
+    const [row, head] = [await box(page, '#lanes > div:nth-child(8) .lane'), await box(page, '.tl-head')]
+    expect(row.y).toBeGreaterThanOrEqual(head.y + head.height - 1)
+    const [playhead, view] = [await box(page, '#playhead'), await box(page, '#tl-scroll')]
+    expect(playhead.y + playhead.height).toBeGreaterThanOrEqual(view.y + view.height - 24)
+    // The playhead's head stays at the top of the view while the rows scroll.
+    const headTop = await page.locator('#playhead').evaluate((el) => el.getBoundingClientRect().top + parseFloat(getComputedStyle(el, '::before').top))
+    expect(headTop).toBeGreaterThanOrEqual(view.y - 1)
+    // In every theme, Glass's see-through panels included, no row shows through the fixed top: its base colour is solid.
+    for (const theme of ['dark', 'light', 'glass']) {
+      const base = await page.evaluate((t) => ((document.documentElement.dataset.theme = t), getComputedStyle(document.querySelector('.tl-head')!).backgroundColor), theme)
+      expect(base.startsWith('rgb('), `${theme}: ${base}`).toBe(true) // not rgba()
+    }
+  } finally {
+    await app.close()
+    remove(dir)
+  }
+})

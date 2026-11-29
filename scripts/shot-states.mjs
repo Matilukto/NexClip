@@ -19,6 +19,8 @@
 // one recent Project), settings-{general,appearance,setup,updates}-{dark,light}.png (each Settings section in each theme),
 // settings-update-{off,idle,checking,latest,available,downloading,ready,out,error}.png (each Update status, as main sends it;
 // out is the Mac's),
+// sounds-narrow.png, sounds-narrow-light.png and sounds-narrow-glass.png (eight sound rows at 1000x700, scrolled to the
+// end under the fixed top, in each theme), dividers-moved.png (wider panels, a taller Timeline, a divider focused),
 // default-light.png (the editor in the light theme). default.png opens with a handshake: idle pill.
 // setup-window.png and setup-window-pass.png (the Setup window: ffmpeg, Claude Code and the skill missing, then all set),
 // setup-window-prompt.png and setup-window-prompt-copied.png (Claude Code found, ffmpeg missing: Copy Prompt beside
@@ -402,6 +404,27 @@ try {
   writeFileSync(notesFile, JSON.stringify(long))
   await page.locator('#note-list li').nth(long.notes.length - 1).waitFor({ timeout: 15_000 })
   await shot('notes-long')
+
+  // Eight sound rows in the smallest window: they scroll under the ruler and Scene strip.
+  const eight = Array.from({ length: 8 }, (_, i) => ({ file: 'click.wav', start: i * 0.3, volume: 0.5 }))
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Sounds', size: { w: 1080, h: 1920 }, fps: 30, scenes: ['a.html', 'b.html', 'c.html'], audio: eight }))
+  await page.locator('#lanes > div').nth(7).waitFor({ timeout: 15_000 })
+  await page.setViewportSize({ width: 1000, height: 700 })
+  await page.waitForTimeout(800)
+  await page.locator('#tl-scroll').evaluate((el) => (el.scrollTop = el.scrollHeight))
+  for (const [theme, name] of [['dark', 'sounds-narrow'], ['light', 'sounds-narrow-light'], ['glass', 'sounds-narrow-glass']]) {
+    await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme)
+    await page.waitForTimeout(300)
+    await shot(name)
+  }
+  await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'))
+  await page.setViewportSize({ width: 1440, height: 900 })
+  for (const [id, key, times] of [['split-side', 'ArrowRight', 2], ['split-notes', 'ArrowLeft', 2], ['split-timeline', 'ArrowUp', 3]]) {
+    await page.locator('#' + id).focus()
+    for (let i = 0; i < times; i++) await page.keyboard.press('Shift+' + key)
+  }
+  await page.waitForTimeout(500)
+  await shot('dividers-moved')
 } finally {
   await app.close()
   for (const d of [dir, userData, exportDir]) rmSync(d, { recursive: true, force: true })

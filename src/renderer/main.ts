@@ -883,6 +883,8 @@ function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio
       layoutPending = false
       layout()
     })
+    // Reached by keyboard, a row below the fold scrolls into view; a press holds the block where it is.
+    el.addEventListener('focus', () => el.matches(':focus-visible') && el.scrollIntoView({ block: 'nearest' }))
     el.addEventListener('keydown', (e) => {
       // The list's start, not this block's: a held key presses again before the lanes are laid out anew.
       const start = audio.list()[i]?.start ?? lane.start
@@ -980,6 +982,7 @@ function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio
     playhead.style.translate = past ? `${rubberband(e.clientX - rest, Math.max(0, room))}px` : ''
     if (span && (span.far ||= Math.abs(e.clientX - span.x) >= NEAR)) notes?.spanDraft(span.from, tr.frame)
   })
+  scroll.addEventListener('scroll', () => playhead.style.setProperty('--scrolled', `${scroll.scrollTop}px`))
   $('zoom-in').addEventListener('click', () => zoom(2))
   $('zoom-out').addEventListener('click', () => zoom(0.5))
   $('zoom-fit').addEventListener('click', () => zoom(null))

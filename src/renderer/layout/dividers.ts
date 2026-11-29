@@ -5,6 +5,7 @@ const STORE = 'nexclip-layout'
 const STEP = 10 // px an arrow key moves a divider
 const BIG_STEP = 50 // with Shift
 const AUTO_SHARE = 0.4 // of main's height: as tall as the automatic Timeline gets
+const ROW = 46 // px: a sound row and its margin (app.css .lanes > div)
 
 // Storage may be blocked or empty: the layout then just uses its defaults.
 const read = () => {
@@ -111,7 +112,7 @@ export function wireDividers(main: HTMLElement) {
     // In Set-up state, or with no Project, the Timeline keeps its own height.
     if (fit.timeline === null || !hasTimeline()) main.style.removeProperty('--timeline-h')
     else main.style.setProperty('--timeline-h', `${fit.timeline}px`)
-    if (hasTimeline() && fit.timeline === null) main.style.setProperty('--timeline-max', `${Math.max(min, area.h * AUTO_SHARE)}px`)
+    if (hasTimeline() && fit.timeline === null) main.style.setProperty('--timeline-max', `${Math.max(min + (lanes.childElementCount ? ROW : 0), area.h * AUTO_SHARE)}px`) // one sound row always shows
     else main.style.removeProperty('--timeline-max')
     place()
   }
