@@ -1,17 +1,42 @@
 import { crossedApart, sceneIndex, type Note, type Range } from '../notes/notes'
-import { projectTime, timeIn } from './project-time'
+import type { ScenePiece } from './project'
+import { frameCount, projectTime, timeIn } from './project-time'
 
 // A broken Scene keeps its last good length, so later Scenes do not move. shortcut: one that never opened holds 1 s so its
 // error shows in place; revisit if the Timeline needs to mark that length as unknown.
 export const BROKEN_LENGTH = 1
 
-/** A Scene as the viewer knows it: its length once it opened (`total`), or why it failed. */
-export type SceneState = { file: string; total?: number; error?: string }
+/** A Scene piece as the viewer knows it: its whole Scene's length once it opened (`total`), or why it failed. */
+export type SceneState = ScenePiece & { total?: number; error?: string }
 
-/** Where each Scene sits in Project time, given the lengths the Scenes report (project.json order). */
+/**
+ * The Frames a piece keeps of its Scene, `total` seconds long: its first source Frame and how many. One rule for from and
+ * to (the first Frame at or after the time), so pieces that meet never repeat or skip a Frame. A to past the end stops at
+ * the end; a cut piece that keeps no Frame says why.
+ */
+export function pieceFrames({ from, to }: ScenePiece, total: number, fps: number): { first: number; count: number; error?: string } {
+  const first = frameCount(from ?? 0, fps)
+  const whole = frameCount(total, fps)
+  const count = Math.max(0, Math.min(frameCount(to ?? total, fps), whole) - first)
+  if (count || (from === undefined && to === undefined)) return { first, count }
+  return { first, count, error: first >= whole ? `starts at ${from ?? 0}s, but the Scene is only ${total}s long` : 'is shorter than one Frame' }
+}
+
+// What one piece shows: its length in seconds and its first source Frame, or why it cannot play.
+function measure({ file, from, to, total, error }: SceneState, fps: number) {
+  if (total === undefined) return { len: error ? BROKEN_LENGTH : 0, first: 0, error }
+  const frames = pieceFrames({ file, from, to }, total, fps)
+  if (frames.error) return { len: BROKEN_LENGTH, first: frames.first, error: error ?? `${file}: ${frames.error}` }
+  // A whole Scene keeps the length it reports, as before pieces.
+  const cut = from !== undefined || to !== undefined
+  return { len: cut ? frames.count / fps : total, first: frames.first, error }
+}
+
+/** Where each Scene piece sits in Project time, given the lengths the Scenes report (project.json order). */
 export function sceneLayout(reported: SceneState[], fps: number) {
-  const scenes = reported.map(({ file, total, error }) => ({ file, total, error })) // a copy: the layout never changes under its reader
-  const lens = scenes.map((s) => s.total ?? (s.error ? BROKEN_LENGTH : 0))
+  const scenes = reported.map(({ file, from, to, total, error }) => ({ file, from, to, total, error })) // a copy: the layout never changes under its reader
+  const shown = scenes.map((s) => measure(s, fps))
+  const lens = shown.map((s) => s.len)
   const pt = projectTime(lens, fps)
   const order = scenes.map((s) => s.file)
   const settled = scenes.every((s) => s.total !== undefined || !!s.error)
@@ -26,10 +51,10 @@ export function sceneLayout(reported: SceneState[], fps: number) {
     /** The Scene showing at Project time t (clamped to the video), and the Scene time in it. */
     locate(t: number) {
       const { scene, sceneTime } = pt.locate(t)
-      return { scene, file: order[scene], sceneTime }
+      return { scene, file: order[scene], sceneTime: (shown[scene]?.first ?? 0) / fps + sceneTime }
     },
-    /** One row per Scene, in order: where it sits and the length it holds. */
-    rows: () => scenes.map(({ file, error }, i) => ({ file, start: pt.sceneStart(i), end: pt.sceneEnd(i), len: lens[i], error })),
+    /** One row per Scene piece, in order: where it sits, the length it holds and its first source Frame. */
+    rows: () => scenes.map(({ file, from, to }, i) => ({ file, from, to, start: pt.sceneStart(i), end: pt.sceneEnd(i), ...shown[i] })),
     /**
      * The Scenes Project time span r covers, in order. Only Scenes with Frames: one with none (loading, TOTAL 0) was
      * never on screen, so its leaving splits nothing.

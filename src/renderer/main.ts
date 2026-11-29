@@ -1,8 +1,8 @@
-import { parseProject, type Audio, type Project, type Size } from './viewer/project'
+import { parseProject, type Audio, type Project, type ScenePiece, type Size } from './viewer/project'
 import { openScene, type SceneWindow } from './viewer/scene'
 import { createTransport } from './viewer/transport'
 import { frameAt, frameCount } from './viewer/project-time'
-import { sceneLayout } from './viewer/scene-layout'
+import { pieceFrames, sceneLayout } from './viewer/scene-layout'
 import { wireTimeline } from './timeline/timeline-ui'
 import { createAudio, loadLanes, type Lane } from './viewer/audio'
 import { canEncodeVideo, exportVideo } from './export/export-video'
@@ -130,8 +130,9 @@ async function openProject(dir: string, opened: Project & { name: string }, sess
     const at = layout.locate(t)
     return { ...at, slot: slots.get(at.file)! }
   }
-  // The slots are the adapter: they feed each Scene's length or error into the layout.
-  const retime = () => (layout = sceneLayout(project.scenes.map((f) => slots.get(f)!), project.fps))
+  // The slots are the adapter: they feed each Scene's length or error into the layout, one entry per piece of it.
+  const retime = () => (layout = sceneLayout(project.scenes.map((p) => ({ ...p, total: slots.get(p.file)!.total, error: slots.get(p.file)!.error })), project.fps))
+  const sceneFiles = () => [...new Set(project.scenes.map((p) => p.file))] // one page per file, however many pieces
   const show = (slot: Slot) => {
     shown?.frame.classList.remove('current')
     slot.frame.classList.add('current')
@@ -140,9 +141,10 @@ async function openProject(dir: string, opened: Project & { name: string }, sess
 
   /** Matches the Scene pages to project.json: drops removed Scenes, adds new ones. Returns the new ones. */
   const sync = () => {
-    for (const [file, slot] of slots) if (!project.scenes.includes(file)) (slot.frame.remove(), slots.delete(file))
+    const files = sceneFiles()
+    for (const [file, slot] of slots) if (!files.includes(file)) (slot.frame.remove(), slots.delete(file))
     if (shown && !slots.has(shown.file)) shown = undefined
-    const fresh = [...new Set(project.scenes)]
+    const fresh = files
       .filter((f) => !slots.has(f))
       .map((file) => {
         const frame = Object.assign(document.createElement('iframe'), { width: String(project.size.w), height: String(project.size.h) })
@@ -207,10 +209,11 @@ async function openProject(dir: string, opened: Project & { name: string }, sess
     }
     $('scene-name').textContent = slot.file
     notes.draw()
-    const problem = projectError ?? slot.error
+    const broken = layout.rows()[scene]?.error // the page's own error, or this piece's
+    const problem = projectError ?? broken
     if (problem) showError(problem, projectError ? 'Project error' : 'Scene error')
     else stage.querySelector('.error')?.remove()
-    if (slot.error) return show(slot)
+    if (broken) return show(slot)
     if (exporting) return // an Export may be drawing the viewer's own pages, so only the labels move
     const drawn = win(slot).renderAt?.(sceneTime)
     if (slot === shown) return drawn
@@ -279,7 +282,7 @@ async function openProject(dir: string, opened: Project & { name: string }, sess
   void loadAudio()
   const files = wireFiles({
     dir,
-    scenes: () => project.scenes,
+    scenes: sceneFiles,
     audio: () => project.audio.map((a) => a.file),
     place: (file) => saveAudio([...project.audio, { file, start: frameAt(tr.time, project.fps) / project.fps, volume: 1 }]),
   })
@@ -414,8 +417,14 @@ async function openProject(dir: string, opened: Project & { name: string }, sess
         if (!resolution) return refuse('Pick an Export resolution')
         return exportProject(
           project,
-          // The length the viewer lays out; a broken Scene has no page, so Export refuses it.
-          layout.rows().map(({ file, len, error }) => ({ file, frame: error ? null : slots.get(file)!.frame, total: len })),
+          // The length and first Frame the viewer lays out. A broken Scene has no page, so Export refuses it; so does a
+          // piece that cannot play, which says why.
+          layout.rows().map(({ file, from, to, len, first, error }) => ({
+            file, from, to, first,
+            frame: error ? null : slots.get(file)!.frame,
+            total: len,
+            problem: slots.get(file)!.error ? undefined : error,
+          })),
           resolution,
         )
       })
@@ -493,21 +502,23 @@ const showProgress = (e: typeof encoding) => {
   exportStatus.textContent = `Exporting ${Math.floor(e.done * 100)}%${e.savesWaiting ? ' · saves apply after Export' : ''}`
 }
 
-type ExportPages = { scenes: { canvas: HTMLCanvasElement; renderAt: (t: number) => unknown; total: number }[]; close: () => void }
+type ExportPages = { scenes: { canvas: HTMLCanvasElement; renderAt: (t: number) => unknown; total: number; first: number }[]; close: () => void }
+type ExportPiece = ScenePiece & { first: number; frame: HTMLIFrameElement | null; total: number; problem?: string }
 
 // A Scene page's output canvas and renderAt (ADR 0001), or null when it has lost either.
-function drawable(frame: HTMLIFrameElement, total: number) {
+function drawable(frame: HTMLIFrameElement, total: number, first = 0) {
   const canvas = frame.contentDocument?.querySelector<HTMLCanvasElement>('canvas#c')
   const renderAt = (frame.contentWindow as unknown as SceneWindow | null)?.renderAt
-  return canvas && typeof renderAt === 'function' ? { canvas, renderAt, total } : null
+  return canvas && typeof renderAt === 'function' ? { canvas, renderAt, total, first } : null
 }
 
 /**
- * Exports every Scene, in Project time order, as one MP4 at the given Export resolution. `frame` is the viewer's page
- * for that Scene, null when it has a Scene error.
+ * Exports every Scene piece, in Project time order, as one MP4 at the given Export resolution. `frame` is the viewer's
+ * page for that Scene, null when the piece has a Scene error.
  */
-async function exportProject(project: Project & { name: string }, list: { file: string; frame: HTMLIFrameElement | null; total: number }[], resolution: ExportResolution) {
+async function exportProject(project: Project & { name: string }, list: ExportPiece[], resolution: ExportResolution) {
   const broken = list.find((s) => !s.frame || !drawable(s.frame, s.total))
+  if (broken?.problem) return refuse(`Scene ${broken.problem}. Fix it, save, then Export`)
   if (broken) return refuse(`Scene ${broken.file} is not open. Fix its Scene error, save, then Export`)
   exportButton.disabled = true // no second Export while the checks and the save dialog are open
   const ctl = setExporting(new AbortController()) // from here a Project switch is refused, the checks and save dialog included
@@ -517,12 +528,12 @@ async function exportProject(project: Project & { name: string }, list: { file: 
     if (await preflight(project, resolution)) {
       // At the Design size the viewer's own pages draw the Export, as they already are; any other size opens each Scene
       // again at ?scale=. Either way every page is open before the first Frame, so a save never lands mid-file.
-      if (resolution.scale === 1) pages = { scenes: list.map((s) => drawable(s.frame!, s.total)!), close: () => {} }
+      if (resolution.scale === 1) pages = { scenes: list.map((s) => drawable(s.frame!, s.total, s.first)!), close: () => {} }
       else {
         exportStatus.textContent = `Opening Scenes at ${resolution.w}x${resolution.h}`
         exportLabel.textContent = 'Cancel' // a Scene may take up to 15 s to open
         exportButton.disabled = false
-        pages = await openForExport(project.size, list.map((s) => s.file), resolution, ctl.signal)
+        pages = await openForExport(project.size, project.fps, list, resolution, ctl.signal)
         exportLabel.textContent = 'Export'
         exportButton.disabled = true
         // Clears only its own line: a refusal shown meanwhile (a Project switch) stays.
@@ -583,19 +594,19 @@ async function preflight(project: Project, resolution: ExportResolution) {
 }
 
 /**
- * Opens each Scene again, one after another, in a hidden page of its own at ?scale=, so the Export draws every Frame at
+ * Opens each Scene file again once, one after another, in a hidden page of its own at ?scale=, so the Export draws every Frame at
  * the Export resolution rather than upscaling. Each page reads its Scene file as it is now. close() removes them.
  * shortcut: every Scene has two pages while exporting (WebGL Scenes hold two contexts each; Chromium keeps about 16);
  * open one at a time during the encode if long WebGL Projects lose contexts, once saves can be held back for it.
  */
-async function openForExport(size: Size, files: string[], resolution: ExportResolution, signal: AbortSignal): Promise<ExportPages> {
+async function openForExport(size: Size, fps: number, pieces: ScenePiece[], resolution: ExportResolution, signal: AbortSignal): Promise<ExportPages> {
   const frames: HTMLIFrameElement[] = []
   const close = () => frames.forEach((f) => f.remove())
   // Cancel stops the wait at once; a page still opening is removed and its own timeout settles unseen.
   const cancelled = new Promise<never>((_, fail) => signal.addEventListener('abort', () => fail(new Error('Export cancelled')), { once: true }))
   const open = async () => {
-    const scenes = []
-    for (const file of files) {
+    const pages = new Map<string, NonNullable<ReturnType<typeof drawable>>>()
+    for (const file of new Set(pieces.map((p) => p.file))) {
       signal.throwIfAborted()
       const frame = Object.assign(document.createElement('iframe'), { className: 'export', width: String(resolution.w), height: String(resolution.h) })
       frame.dataset.export = file
@@ -610,9 +621,16 @@ async function openForExport(size: Size, files: string[], resolution: ExportReso
       )
       const scene = drawable(frame, total)
       if (!scene) throw new Error(`${file}: Scene lost its canvas#c or renderAt`)
-      scenes.push(scene)
+      pages.set(file, scene)
     }
-    return scenes
+    // Each piece keeps its part of the length its page reports now; a whole Scene keeps all of it.
+    return pieces.map((piece) => {
+      const page = pages.get(piece.file)!
+      const { first, count, error } = pieceFrames(piece, page.total, fps)
+      if (error) throw new Error(`${piece.file}: ${error}`)
+      const cut = piece.from !== undefined || piece.to !== undefined
+      return { ...page, first, total: cut ? count / fps : page.total }
+    })
   }
   try {
     return { scenes: await Promise.race([open(), cancelled]), close }

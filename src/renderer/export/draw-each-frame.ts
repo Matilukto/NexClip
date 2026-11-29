@@ -1,6 +1,7 @@
 import { frameCount } from '../viewer/project-time'
 
-export type Scene = { total: number; renderAt: (t: number) => unknown }
+/** A Scene piece to draw: `total` seconds of its page, from its Frame `first`. */
+export type Scene = { total: number; first?: number; renderAt: (t: number) => unknown }
 
 type Options<S extends Scene> = {
   /** In Project time order. */
@@ -13,7 +14,7 @@ type Options<S extends Scene> = {
 }
 
 /**
- * Draws every Frame of every Scene in order and hands each to the encoder as one video. Frame f of a Scene is Scene
+ * Draws every Frame of every Scene piece in order and hands each to the encoder as one video. Frame f of a Scene is Scene
  * time f / fps; whole-video Frame n is Project time n / fps, as in the viewer.
  * The canvas is captured right after renderAt resolves, with no task in between, so a WebGL canvas without
  * preserveDrawingBuffer still holds the Frame, as long as renderAt resolves in the task that drew (ADR 0001).
@@ -25,7 +26,7 @@ export async function drawEachFrame<S extends Scene>({ scenes, fps, add, signal,
   for (const scene of scenes) {
     for (let f = 0; f < frameCount(scene.total, fps); f++, videoFrame++) {
       signal.throwIfAborted()
-      await scene.renderAt(f / fps)
+      await scene.renderAt(((scene.first ?? 0) + f) / fps)
       await add(scene, videoFrame / fps, 1 / fps)
       onProgress((videoFrame + 1) / frames)
     }

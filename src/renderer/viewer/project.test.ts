@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { parseProject } from './project'
+import { parseProject, serializeScene } from './project'
 
 describe('parseProject', () => {
   it('reads Design size, fps and Scenes', () => {
     expect(parseProject({ size: { w: 1080, h: 1920 }, fps: 30, scenes: ['scene-1.html'] })).toEqual({
       size: { w: 1080, h: 1920 },
       fps: 30,
-      scenes: ['scene-1.html'],
+      scenes: [{ file: 'scene-1.html' }],
       audio: [],
     })
   })
@@ -25,15 +25,35 @@ describe('parseProject', () => {
     expect(() => parseProject({ size: { w: 1080, h: 1920 }, fps: 24, scenes: ['a.html'] })).toThrow(/fps/)
   })
 
-  it('rejects Scenes that are not file names', () => {
-    expect(() => parseProject({ size: { w: 1080, h: 1920 }, scenes: [{ file: 'a.html' }] })).toThrow(/Scene/)
-    expect(() => parseProject({ size: { w: 1080, h: 1920 }, scenes: [''] })).toThrow(/Scene/)
+  const base = { size: { w: 200, h: 200 } }
+
+  it('reads whole Scenes and Scene pieces', () => {
+    expect(parseProject({ ...base, scenes: ['a.html', { file: 'a.html', from: 4 }] }).scenes).toEqual([{ file: 'a.html' }, { file: 'a.html', from: 4 }])
+  })
+
+  it('rejects bad pieces, naming the key', () => {
+    for (const [piece, msg] of [
+      ['', /scenes\[0\]/], [{}, /scenes\[0\]\.file/], [{ file: '' }, /scenes\[0\]\.file/], [{ file: '../a.html' }, /inside the Project/],
+      [{ file: 'a.html', from: -1 }, /scenes\[0\]\.from/], [{ file: 'a.html', from: '1' }, /scenes\[0\]\.from/],
+      [{ file: 'a.html', from: 2, to: 2 }, /scenes\[0\]\.to/], [{ file: 'a.html', to: Infinity }, /scenes\[0\]\.to/], [7, /scenes\[0\]/],
+    ] as const) expect(() => parseProject({ ...base, scenes: [piece] }), JSON.stringify(piece)).toThrow(msg)
+  })
+
+  it('reads sound from and to', () => {
+    const audio = [{ file: 'm.mp3', start: 5, from: 8, to: 9 }]
+    expect(parseProject({ ...base, scenes: ['a.html'], audio }).audio).toEqual([{ ...audio[0], volume: 1 }])
+    expect(() => parseProject({ ...base, scenes: ['a.html'], audio: [{ ...audio[0], to: 8 }] })).toThrow(/audio\[0\]\.to/)
+    expect(() => parseProject({ ...base, scenes: ['a.html'], audio: [{ ...audio[0], from: -1 }] })).toThrow(/audio\[0\]\.from/)
+  })
+
+  it('writes a whole Scene as its file name', () => {
+    expect([serializeScene({ file: 'a.html' }), serializeScene({ file: 'a.html', to: 2 })]).toEqual(['a.html', { file: 'a.html', to: 2 }])
   })
 
   it('rejects Scenes outside the Project folder', () => {
     for (const bad of ['../index.html', '/index.html', 'a/../../x.html', 'a\\b.html'])
       expect(() => parseProject({ size: { w: 1080, h: 1920 }, scenes: [bad] }), bad).toThrow(/inside the Project/)
-    expect(parseProject({ size: { w: 1080, h: 1920 }, scenes: ['scenes/intro.html'] }).scenes).toEqual(['scenes/intro.html'])
+    expect(parseProject({ size: { w: 1080, h: 1920 }, scenes: ['scenes/intro.html'] }).scenes).toEqual([{ file: 'scenes/intro.html' }])
   })
 
   it('reads an optional name', () => {
@@ -75,6 +95,6 @@ describe('parseProject', () => {
 
   it('still accepts examples/hello unchanged', () => {
     const json = JSON.parse(readFileSync(resolve(__dirname, '../../../examples/hello/project.json'), 'utf8'))
-    expect(parseProject(json)).toEqual({ size: { w: 1080, h: 1920 }, fps: 30, scenes: ['hello.html'], audio: [] })
+    expect(parseProject(json)).toEqual({ size: { w: 1080, h: 1920 }, fps: 30, scenes: [{ file: 'hello.html' }], audio: [] })
   })
 })
