@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { boxesOf } from './box'
 import { launch } from './launch'
 import { wav } from './wav'
 
@@ -17,7 +18,21 @@ const remove = (...dirs: string[]) => dirs.forEach((d) => rmSync(d, { recursive:
 // NaN while an element has no box yet, so a poll retries instead of throwing.
 const box = async (page: Page, s: string) => (await page.locator(s).boundingBox()) ?? { x: NaN, y: NaN, width: NaN, height: NaN }
 const width = (page: Page, s: string) => async () => Math.round((await box(page, s)).width)
-async function drag(page: Page, s: string, dx: number, dy: number) {
+// A divider is moved a frame after its panel (a resized window): grabbed sooner, the press can miss where it went.
+const BESIDE = {
+  '#split-side': ['.side', (d: Box, p: Box) => d.x + d.width / 2 - (p.x + p.width + 8)],
+  '#split-notes': ['.notes', (d: Box, p: Box) => d.x + d.width / 2 - (p.x - 8)],
+  '#split-timeline': ['#timeline', (d: Box, p: Box) => d.y + d.height / 2 - (p.y - 8)],
+} as const
+type Box = { x: number; y: number; width: number; height: number }
+async function drag(page: Page, s: keyof typeof BESIDE, dx: number, dy: number) {
+  const [panel, off] = BESIDE[s]
+  await expect
+    .poll(async () => {
+      const [divider, beside] = await boxesOf(page, s, panel)
+      return Math.abs(off(divider, beside))
+    })
+    .toBeLessThanOrEqual(1)
   const b = await box(page, s)
   const [x, y] = [b.x + b.width / 2, b.y + b.height / 2]
   await page.mouse.move(x, y)
@@ -197,5 +212,22 @@ test('a shaky click on a divider in a small window keeps the saved size', async 
   } finally {
     await app.close()
     remove(dir)
+  }
+})
+
+test('a window made shorter never scrolls the page, not even before the dividers are placed anew', async () => {
+  const dir = project(1)
+  const { app, page } = await launch({ project: dir })
+  try {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await expect.poll(async () => Math.round((await box(page, '#split-side')).height)).toBe(Math.round((await box(page, '.side')).height))
+    // A resize listener runs before the dividers' next frame: what it reads is what that frame would have to fix.
+    await page.evaluate(() => addEventListener('resize', () => ((window as any).tall ??= document.documentElement.scrollHeight - innerHeight)))
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await expect.poll(() => page.evaluate(() => (window as any).tall)).toBeDefined()
+    expect(await page.evaluate(() => (window as any).tall)).toBeLessThanOrEqual(0)
+  } finally {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10 })
   }
 })

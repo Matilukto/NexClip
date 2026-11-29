@@ -168,7 +168,8 @@ header #export-status.done { color: var(--accent); } /* Export done: the one amb
 .primary:disabled, .transport button:disabled, #settings:disabled { opacity: 0.4; cursor: default; } /* transport: an Export runs (#123); Settings: not wired yet (#150) */
 .primary:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 
-main { min-height: 0; display: grid; position: relative; grid-template-columns: var(--side-w, 240px) minmax(0, 1fr) var(--notes-w, 290px); grid-template-rows: minmax(0, 1fr) var(--timeline-h, auto); gap: 16px; padding: 8px var(--gutter) var(--gutter); }
+/* clip: a shorter window leaves the dividers at their old size until the next frame, which must never scroll the page */
+main { min-height: 0; display: grid; position: relative; overflow: clip; grid-template-columns: var(--side-w, 240px) minmax(0, 1fr) var(--notes-w, 290px); grid-template-rows: minmax(0, 1fr) var(--timeline-h, auto); gap: 16px; padding: 8px var(--gutter) var(--gutter); }
 #view { min-height: 0; display: grid; position: relative; }
 /* The viewer window fills the middle column (#66); fit() sizes the picture, centred inside it. */
 #view .stage { align-self: center; margin-block: auto; }
