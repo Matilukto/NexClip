@@ -27,6 +27,7 @@ export function wireSettings(recent: HTMLElement[], settings: Settings) {
     skillText.textContent = row.detail
     skillButton.textContent = row.skill === 'outdated' ? 'Update skill' : 'Install skill'
     skillButton.hidden = !row.skill
+    $('settings-skill-yes').hidden = !row.ok
   }
   const checkFailed = (e: unknown) => (skillText.textContent = errorText(e))
   skillButton.addEventListener('click', () => {

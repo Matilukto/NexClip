@@ -65,11 +65,18 @@ test('Settings opens as a modal panel: a section nav, a header naming the sectio
     // The skill has its own row, which says what is installed: the editor is open, so both copies are.
     await expect(panel(page).locator('#settings-skill-text')).toContainText('Installed in')
     await expect(panel(page).locator('#settings-skill')).toBeHidden()
+    // Installed reads as the tool rows above it do.
+    const yes = panel(page).locator('#settings-skill-yes')
+    await expect(yes).toBeVisible()
+    await expect(yes).toHaveText('yes')
+    const look = (el: ReturnType<typeof panel>) => el.evaluate((b) => { const css = getComputedStyle(b); return [css.fontFamily, css.fontSize, css.textTransform, css.color, Math.round(b.getBoundingClientRect().right)] })
+    expect(await look(yes)).toEqual(await look(panel(page).locator('#encoder b').last()))
     // A copy removed while NexClip runs brings the button back, on one line.
     rmSync(join(process.env.HOME!, '.agents'), { recursive: true, force: true })
     await panel(page).getByRole('button', { name: 'Close' }).click()
     await settingsButton(page).click()
     await expect(panel(page).getByRole('button', { name: 'Install skill' })).toBeVisible()
+    await expect(yes).toBeHidden()
     const lines = () => panel(page).locator('#settings-skill').evaluate((el) => {
       const range = document.createRange()
       range.selectNodeContents(el)
