@@ -1,6 +1,6 @@
 # Design: NexClip works with any AI agent
 
-Date: 2026-11-30. Status: waiting for approval.
+Date: 2026-11-30. Status: approved by the owner.
 
 Lines marked **(my call)** were not discussed. Check those first.
 
@@ -68,6 +68,7 @@ The Session file check stays as it is (ADR 0005).
 ## Wording and docs
 
 - Every message, label, tooltip and empty state in the app that says "Claude" says "agent".
+- **The skill must be clear to any agent (the owner's requirement).** It assumes no tool, command or habit that only one agent has: it says what to do and what the result must be, names a tool only as an example, and gives paths in full or from the skill's own folder. Each step keeps its "Done when" line.
 - `skills/nexclip/`: written to any agent. It states what the agent needs: reading and editing local files; for its own checks, also running commands, Node 18+ for `mark-done.mjs`, and looking at screenshots. Where it cannot do a check, it must tell the user, not skip it silently.
 - `README.md`, `GLOSSARY.md` (Claude status becomes Agent status), the `package.json` description and the product line in `CLAUDE.md` are updated. **(my call: `CLAUDE.md` is your project instructions file; only that description of the product changes, not its rules.)**
 - A new ADR, 0009, records this and updates ADR 0005. Older ADRs and plans stay as written. **(my call)**
