@@ -13,10 +13,11 @@ NexClip is for all users, and they use different AI coding agents. Today it assu
 1. Any agent that can read and edit local files can build and fix a Project, starting from a prompt NexClip copies.
 2. The editor opens without any particular agent installed.
 3. Connecting is the same for every agent: copy one prompt and paste it. Nothing to install first.
+4. **Install skill** and **Update skill** stay, with one skill written for any agent.
 4. The app, the instructions and the docs say "agent", not "Claude".
 5. Existing Projects and Claude users keep working.
 
-**Not in this design:** detecting agents or installing instructions into one, the app's installer and updates, a live link to an agent (no server, no MCP), showing which agent is connected, agents with no access to local files, and instructions for agents that work on NexClip's own source code.
+**Not in this design:** detecting agents, the app's installer and updates, a live link to an agent (no server, no MCP), showing which agent is connected, agents with no access to local files, and instructions for agents that work on NexClip's own source code.
 
 **It has failed if:** someone is stopped from opening the editor over which agent they have, an agent following a copied prompt reads out-of-date instructions, a Project connected with Claude stops showing as connected, or the docs call an agent tested when no real run was done.
 
@@ -25,24 +26,36 @@ NexClip is for all users, and they use different AI coding agents. Today it assu
 | Approach | Trade-off | Result |
 |---|---|---|
 | A. Support a list: detect Claude Code or Codex, install for the one found | Guided, but other agents wait for us | Rejected |
-| **B. Prompt only: no agent check, no install** | Smallest and open to all, but asking for "a NexClip video" on its own, without the prompt, may not work | **Picked by the owner**: more convenient, tied to no agent |
-| C. B, plus optional install for Claude Code and Codex | Convenient for two, but the app still knows and checks particular agents. More to build and test | Picked first, then dropped |
+| B. Prompt only: no agent check, no install | Smallest and open to all, but asking for "a NexClip video" on its own, without the prompt, may not work | Considered, then dropped: the owner keeps the buttons |
+| **D. B's prompt and no agent check, plus one general Install / Update skill button** | Open to all, and agents that read an installed copy can start without the prompt. The app must pick folders to install into | **Picked by the owner** |
+| C. B, plus agent detection and an install button for each of Claude Code and Codex | Guided, but the app checks particular agents | Picked first, then dropped |
 
 ## Setup window and Settings
 
 ```text
   ffmpeg 4.4+ (with ffprobe)
   Chrome or Edge
+  NexClip skill (optional)          [Install skill]
 ```
 
-- Only these two are checked. The Setup window appears when one is missing. Settings > Setup lists the same two.
-- The app no longer looks for any agent, and no longer installs, updates or checks an instruction folder. Install skill and Update skill go.
+- The app no longer looks for any agent. Only ffmpeg and a browser are required.
+- There is one skill row and one button, not one per agent. **One click installs or updates the same skill in both folders below. (my call)** There is no single folder every agent reads, as far as I know.
+
+| Folder in the user's home | Read by |
+|---|---|
+| `.claude/skills/nexclip` | Claude Code |
+| `.agents/skills/nexclip` | Codex, according to its documentation; other agents may use it too |
+
+- An agent that reads neither folder uses **Connect Agent via Prompt**, which needs no install.
+- The button reads **Install skill** while a folder has no copy and no existing copy is out of date, and **Update skill** when any existing copy differs from the app's. With both current, there is no button.
+- Update asks first, naming the folders it will replace.
+- **The button is in the Setup window and, new, in Settings > Setup**, since the Setup window no longer opens for a missing skill. **(my call)**
+- **A missing skill never brings up the Setup window. An out-of-date copy still does, until updated, as today.** An old copy does not know about cuts and could undo them. **(my call)**
 - The Copy Prompt that installs a missing tool stays, names no agent, and can be pasted into any agent. **(my call)**
-- NexClip never changes or removes a copy installed earlier (such as `.claude/skills/nexclip` in the user's home). The README says to delete it, since it will fall out of date and an old one does not know about cuts. A copied prompt is not affected: it names the app's own instructions. **(my call)**
 
 ## Prompts
 
-Both prompts (connect and fix Notes) name the instruction file inside NexClip's own folder, by full path: `skills/nexclip/SKILL.md`, and `fix-notes.md` beside it. They tell the agent to follow that file, even if it has an installed NexClip skill. So a prompt always gives instructions that match the running app, and updating the app updates them. The other files they use (`starter-2d.html`, `mark-done.mjs`, `nc-video-stand-in.js`) are found beside it.
+Both prompts (connect and fix Notes) name the instruction file inside NexClip's own folder, by full path: `skills/nexclip/SKILL.md`, and `fix-notes.md` beside it. They tell the agent to follow that file, even if it has an installed NexClip skill. So a prompt always gives instructions that match the running app, with or without an installed copy. The other files they use (`starter-2d.html`, `mark-done.mjs`, `nc-video-stand-in.js`) are found beside it.
 
 The Session file check stays as it is (ADR 0005).
 
@@ -68,19 +81,21 @@ The Session file check stays as it is (ADR 0005).
 ## Risks
 
 - An agent may ask permission, or refuse, to read the instructions or Session file because they are outside the Project folder. The prompt cannot change that. Only a real run shows how each agent behaves.
-- An agent can use an old installed copy if asked without the prompt. See the Setup section.
-- NexClip has only been used with Claude Code.
+- An installed copy goes out of date when the app changes. NexClip notices at its next launch, not while it is running.
+- The `.agents/skills` folder comes from a summary of Codex's documentation (https://learn.chatgpt.com/docs/build-skills), not confirmed word for word. NexClip has only been used with Claude Code.
 
 ## How we know it works
 
 Automated:
 - With no agent on PATH and nothing installed, the editor opens.
 - A missing ffmpeg or browser still brings up the Setup window.
-- An old or changed instruction folder in the home folder changes nothing, and is left as it was.
+- One click installs the skill into both folders; Update replaces only after asking, and a failed copy leaves the old one.
+- An out-of-date copy in either folder brings up the Setup window; a missing one does not.
+- Settings > Setup shows the same button and state as the Setup window.
 - Both prompts name instruction files that exist.
 - Either connection file shows connected; removing the last one disconnects.
 
-By hand, for each agent we call tested: from a copied prompt, connect, build a short video, and fix one Note. With no NexClip skill installed, so only the prompt guides it. For any agent other than Claude Code, the owner runs this, or makes the agent available on this computer. Until an agent passes, the docs say it "may work".
+By hand, for each agent we call tested: from a copied prompt, connect, build a short video, and fix one Note. First with no NexClip skill installed, so only the prompt guides it. Then, for an agent that reads one of the two folders, ask for a change using the installed skill alone. For any agent other than Claude Code, the owner runs this, or makes the agent available on this computer. Until an agent passes, the docs say it "may work".
 
 ## Left to the builder
 
