@@ -231,7 +231,8 @@ test('audio dragged from Files onto the Timeline lands at the drop Frame and pla
     await expect.poll(() => audioOf(dir)[1].start).toBe(0)
 
     // Removing drops it from project.json and keeps the file. The keyboard removes too.
-    await page.getByRole('button', { name: 'Remove tone.wav from the Timeline' }).click()
+    await lane(page, 1).click() // selects tone.wav
+    await page.locator('#delete').click()
     await expect.poll(() => audioOf(dir)).toEqual([{ file: 'sub/old.wav', start: 0, volume: 1 }])
     await expect(page.locator('#lanes .lane')).toHaveCount(1)
     expect(existsSync(join(dir, 'tone.wav'))).toBe(true)

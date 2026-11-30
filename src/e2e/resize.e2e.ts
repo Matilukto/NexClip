@@ -124,7 +124,6 @@ test('eight sound rows scroll under a fixed ruler and Scene strip; the preview k
     const strip = (await box(page, '#strips')).y
     const last = page.locator('#lanes > div').nth(7).locator('.lane')
     await page.locator('#lanes > div').nth(6).locator('.lane').focus()
-    await page.keyboard.press('Tab') // the last row's remove button
     await page.keyboard.press('Tab') // the last row's block: the keyboard's way in
     await expect(last).toBeFocused()
     await expect(last).toBeInViewport({ ratio: 1 })

@@ -4,6 +4,7 @@ import { createTransport } from './viewer/transport'
 import { frameAt, frameCount } from './viewer/project-time'
 import { pieceFrames, sceneLayout } from './viewer/scene-layout'
 import { wireTimeline } from './timeline/timeline-ui'
+import { createHistory } from './timeline/history'
 import { applyLanes, createAudio, loadLanes, type Lane } from './viewer/audio'
 import { canEncodeVideo, exportVideo } from './export/export-video'
 import { DEFAULT_RESOLUTION, exportResolutions, type ExportResolution } from './export/resolution'
@@ -228,7 +229,31 @@ async function openProject(dir: string, opened: Project & { name: string }, sess
   new ResizeObserver(() => slots.forEach((s) => fit(project.size, s.frame))).observe(view)
   const audio = createAudio(new AudioContext()) // one per page: switching Projects reloads the page
   const tr = wireTransport(project.fps, render, audio)
-  const tl = wireTimeline(project.fps, tr, { list: () => project.audio, edit: (list) => void saveTimeline({ scenes: project.scenes, audio: list }) })
+  // Undo and redo, until the Project is closed or reloaded, or someone else changes the lists.
+  const history = createHistory<Timeline>()
+  const timeline = (): Timeline => ({ scenes: project.scenes, audio: project.audio })
+  const canEdit = () => !projectError && !opening && !viewerPaused
+  const tl = wireTimeline(project.fps, tr, {
+    state: timeline,
+    edit: (next) => {
+      if (!projectError) history.push(timeline()) // else saveTimeline only says why not
+      void saveTimeline(next)
+    },
+    undo: () => {
+      const back = history.undo(timeline())
+      if (back) void saveTimeline(back)
+    },
+    redo: () => {
+      const again = history.redo(timeline())
+      if (again) void saveTimeline(again)
+    },
+    can: () => {
+      const edit = canEdit()
+      return { edit, undo: edit && history.canUndo, redo: edit && history.canRedo }
+    },
+  })
+  // The lists changed under the page: undo must not take that change back.
+  const forget = () => (history.clear(), tl.deselect())
   // A Note finds its Frame by Scene + Scene time, so it stays put when Claude re-orders the Scenes; a span by its start.
   const notes = wireNotes({
     size: project.size,
@@ -286,7 +311,10 @@ async function openProject(dir: string, opened: Project & { name: string }, sess
     dir,
     scenes: sceneFiles,
     audio: () => project.audio.map((a) => a.file),
-    place: (file) => saveTimeline({ scenes: project.scenes, audio: [...project.audio, { file, start: frameAt(tr.time, project.fps) / project.fps, volume: 1 }] }),
+    place: (file) => {
+      if (!projectError) history.push(timeline())
+      return saveTimeline({ scenes: project.scenes, audio: [...project.audio, { file, start: frameAt(tr.time, project.fps) / project.fps, volume: 1 }] })
+    },
   })
   // The Timeline's edits: shown at once, then written to project.json by main, which merges them into the file on disk,
   // unless someone else changed the lists the edit started from. A re-read keeps the page's own lists when an edit was
@@ -295,8 +323,10 @@ async function openProject(dir: string, opened: Project & { name: string }, sess
   let edits = 0
   const saveTimeline = async (next: Timeline) => {
     if (projectError) return files.say('project.json has an error. Fix it, save, then try again') // main would refuse it too
-    const base: Timeline = { scenes: project.scenes, audio: project.audio }
+    const base = timeline()
     project = { ...project, ...next }
+    // Other pieces: the Scene list, Notes and Timeline redraw at once, and only pages the video did not have open.
+    if (next.scenes !== base.scenes) void reload(sync())
     void loadAudio(true)
     void files.refresh()
     edits++
@@ -305,6 +335,7 @@ async function openProject(dir: string, opened: Project & { name: string }, sess
       if (await nexclip.project.setTimeline(base, next)) queueSave('project.json') // changed on disk meanwhile: take it whole
     } catch (e) {
       files.say(errorText(e))
+      forget()
       queueSave('project.json') // the lists on disk come back
     } finally {
       writes--
@@ -312,17 +343,20 @@ async function openProject(dir: string, opened: Project & { name: string }, sess
   }
 
   // Reloads the given Scene pages and keeps the Project time; the Scene on screen reopens at its own Scene time.
+  let opening = 0 // reloads still opening Scene pages: no edits until they have
   const reload = (list: Slot[]) =>
     tr.reload(async (t) => {
+      if (list.length) (opening++, tl.refresh())
       try {
         const { slot, sceneTime } = slotAt(t)
         await Promise.all(list.map((s) => load(s, s === slot ? sceneTime : 0)))
       } finally {
+        if (list.length) opening--
         retime() // even after a throw: the list, Notes and Timeline show the lengths and errors the Scenes have now
         renderSceneList() // even after a throw: a stale list would seek by an old Scene index
         notes.renderList() // new Scene lengths and order: flags and labels
         tl.scenes(
-          layout.rows().map(({ file, start, end, error }) => ({ file, start, end, thumb: slots.get(file)!.thumb, error: !!error })),
+          layout.rows().map(({ file, start, end, error }) => ({ file, start, end, thumb: slots.get(file)!.thumb, error: !!error, total: slots.get(file)!.total })),
           layout.duration,
         )
       }
@@ -368,7 +402,10 @@ async function openProject(dir: string, opened: Project & { name: string }, sess
         if (next === SET_UP) throw new Error(`No project.json in ${folderName(dir)}`) // deleted: the last good Project keeps playing
         // shortcut: a new Design size or fps reopens the page; rebuild in place if that turns out common.
         if (next.size.w !== project.size.w || next.size.h !== project.size.h || next.fps !== project.fps) return location.reload()
-        project = writing || writes || edited !== edits ? { ...next, scenes: project.scenes, audio: project.audio } : next
+        const keep = writing || writes || edited !== edits
+        // The app's own writes re-read as the page has them; anything else is someone else's change.
+        if (!keep && JSON.stringify([next.scenes, next.audio]) !== JSON.stringify([project.scenes, project.audio])) forget()
+        project = keep ? { ...next, scenes: project.scenes, audio: project.audio } : next
         projectError = undefined
         projectState = 'ready'
       } catch (e) {
@@ -410,6 +447,7 @@ async function openProject(dir: string, opened: Project & { name: string }, sess
     exportQueued = true
     tr.pause()
     pauseViewer(true)
+    tl.refresh()
     // In the reload queue, so a save waits for the Export instead of swapping the Scene page under it.
     queue = queue
       .catch(() => {})
@@ -431,7 +469,7 @@ async function openProject(dir: string, opened: Project & { name: string }, sess
           resolution,
         )
       })
-      .finally(() => (pauseViewer(false), tr.seek(tr.time))) // the viewer shows the transport's Frame again
+      .finally(() => (pauseViewer(false), tl.refresh(), tr.seek(tr.time))) // the viewer shows the transport's Frame again
   }
   await Promise.all([queue, listed])
   exportButton.disabled = false
