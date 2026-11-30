@@ -379,3 +379,31 @@ test('an Export started while an undone Scene is still opening waits for it, and
     for (const d of [dir, outDir]) rmSync(d, { recursive: true, force: true, maxRetries: 10 })
   }
 })
+
+test('S and Delete leave the Timeline alone while the keyboard is in the Notes or Files panel or on the Note popover', async () => {
+  await withApp(async (page, dir) => {
+    await cutInThree(page, dir)
+    const before = readFileSync(join(dir, 'project.json'), 'utf8')
+    await clickAt(page, strips(page).nth(1), 1.5)
+    await expect.poll(() => enabled(page)).toEqual(['undo', 'cut', 'delete'])
+    // The Notes and Files panels' own buttons, then the Note popover's.
+    for (const focus of ['#hide-done', '#files button >> nth=0', '#note-cancel']) {
+      if (focus === '#note-cancel') {
+        await page.keyboard.press('n')
+        const marks = await boxOf(page.locator('#marks'))
+        await page.mouse.click(marks.x + marks.width / 2, marks.y + marks.height / 2)
+      }
+      await page.locator(focus).focus()
+      await expect(page.locator(focus)).toBeFocused()
+      await page.keyboard.press('s')
+      await page.keyboard.press('Delete')
+    }
+    await page.locator('#note-cancel').click()
+    // From the player's buttons the keys still edit; this write comes after anything the keys above would have saved.
+    await clickAt(page, strips(page).nth(1), 1.5)
+    await page.locator('#fwd').focus()
+    expect(readFileSync(join(dir, 'project.json'), 'utf8')).toBe(before)
+    await page.keyboard.press('Delete')
+    await expect.poll(() => scenes(dir)).toEqual(MIDDLE_GONE)
+  })
+})

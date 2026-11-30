@@ -622,6 +622,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     let act: (() => unknown) | undefined
     if (MAC ? e.metaKey : e.ctrlKey) act = key === 'z' ? (e.shiftKey ? redo : undo) : key === 'y' && !e.shiftKey ? redo : undefined
     else if (e.ctrlKey || e.metaKey) return
+    // In another panel the user is not working on the Timeline: S and Delete there must not change the video.
+    else if ((e.target as Element).closest?.('.notes, #files, #note-pop')) return
     else if (key === 's') act = e.repeat ? undefined : cut
     else if (key === 'delete' || (MAC && key === 'backspace')) act = remove
     if (!act) return
