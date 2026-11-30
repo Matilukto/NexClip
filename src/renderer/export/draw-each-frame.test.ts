@@ -54,3 +54,13 @@ it('stops before the next Frame once cancelled, in any Scene', async () => {
 it('refuses a video with no length', async () => {
   await expect(run(recorder({ a: 0, b: 0 }))).rejects.toThrow(/window.TOTAL/)
 })
+
+it('draws a piece from its first Frame', async () => {
+  const times: number[] = []
+  const video: number[] = []
+  await drawEachFrame({ fps: 30, signal: new AbortController().signal, onProgress: () => {},
+    scenes: [{ first: 120, total: 2 / 30, renderAt: (t: number) => void times.push(t) }],
+    add: async (_s, t) => void video.push(t) })
+  expect(times).toEqual([4, 121 / 30])
+  expect(video).toEqual([0, 1 / 30])
+})

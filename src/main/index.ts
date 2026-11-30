@@ -10,7 +10,7 @@ import { handleExport } from './export'
 import { addRecent } from './recent-projects'
 import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
 import { ownLanded, ownTemp, ownWrite } from './owned-writes'
-import { copyIn, listFiles, readDrop, writeAudio } from './project-files'
+import { copyIn, listFiles, readDrop, writeTimeline } from './project-files'
 import { writeSession } from './session-file'
 import { handleUpdates } from './updates'
 import { ground, readSettings, withIdleMinutes, withTheme, writeSettings, type Settings } from './settings'
@@ -125,7 +125,7 @@ function handleProjectFiles() {
   handle('notes:write', async (_e, json: unknown) => writeNotes(await dir(), json))
   handle('notes:image', async (_e, n: unknown, png: unknown) => writeNoteImage(await dir(), n, png))
   handle('files:list', async () => listFiles(await dir()))
-  handle('project:audio', async (_e, list: unknown) => writeAudio(await dir(), list))
+  handle('project:timeline', async (_e, base: unknown, next: unknown) => writeTimeline(await dir(), base, next))
 }
 
 /** Copies files into the open Project; says what was added and what was refused. */

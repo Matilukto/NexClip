@@ -19,6 +19,11 @@
 // one recent Project), settings-{general,appearance,setup,updates}-{dark,light}.png (each Settings section in each theme),
 // settings-update-{off,idle,checking,latest,available,downloading,ready,out,error}.png (each Update status, as main sends it;
 // out is the Mac's),
+// sounds-narrow.png, sounds-narrow-light.png and sounds-narrow-glass.png (eight sound rows at 1000x700, scrolled to the
+// end under the fixed top, in each theme), dividers-moved.png (wider panels, a taller Timeline, a divider focused),
+// editing-selected.png, -light.png and -glass.png (cut Scene and sound pieces, one selected, the edit buttons enabled,
+// a Note cut from the video), editing-narrow.png (1000x700: the edit buttons as icons), editing-trimming.png and
+// editing-moving.png (a Scene piece mid-drag, by its right edge and by its middle),
 // default-light.png (the editor in the light theme). default.png opens with a handshake: idle pill.
 // setup-window.png and setup-window-pass.png (the Setup window: ffmpeg, Claude Code and the skill missing, then all set),
 // setup-window-prompt.png and setup-window-prompt-copied.png (Claude Code found, ffmpeg missing: Copy Prompt beside
@@ -402,6 +407,67 @@ try {
   writeFileSync(notesFile, JSON.stringify(long))
   await page.locator('#note-list li').nth(long.notes.length - 1).waitFor({ timeout: 15_000 })
   await shot('notes-long')
+
+  // Eight sound rows in the smallest window: they scroll under the ruler and Scene strip.
+  const eight = Array.from({ length: 8 }, (_, i) => ({ file: 'click.wav', start: i * 0.3, volume: 0.5 }))
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Sounds', size: { w: 1080, h: 1920 }, fps: 30, scenes: ['a.html', 'b.html', 'c.html'], audio: eight }))
+  await page.locator('#lanes > div').nth(7).waitFor({ timeout: 15_000 })
+  await page.setViewportSize({ width: 1000, height: 700 })
+  await page.waitForTimeout(800)
+  await page.locator('#tl-scroll').evaluate((el) => (el.scrollTop = el.scrollHeight))
+  for (const [theme, name] of [['dark', 'sounds-narrow'], ['light', 'sounds-narrow-light'], ['glass', 'sounds-narrow-glass']]) {
+    await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme)
+    await page.waitForTimeout(300)
+    await shot(name)
+  }
+  await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'))
+  await page.setViewportSize({ width: 1440, height: 900 })
+  for (const [id, key, times] of [['split-side', 'ArrowRight', 2], ['split-notes', 'ArrowLeft', 2], ['split-timeline', 'ArrowUp', 3]]) {
+    await page.locator('#' + id).focus()
+    for (let i = 0; i < times; i++) await page.keyboard.press('Shift+' + key)
+  }
+  await page.waitForTimeout(500)
+  await shot('dividers-moved')
+
+  // Cut pieces: a selected one, the toolbar, a Note on a part cut from the video, and drags held mid-way.
+  for (const id of ['split-side', 'split-notes', 'split-timeline']) await page.locator('#' + id).dblclick()
+  // Added to the list the app holds: a Note on the part of a.html this cut removes.
+  const kept = JSON.parse(readFileSync(notesFile, 'utf8'))
+  const cutNote = noteJson(kept.next, 'This part flickers', 'a.html', 0.9, 0.9, false, { x: 540, y: 700 })
+  kept.notes.push(cutNote)
+  kept.next += 1
+  writeFileSync(notesFile, JSON.stringify(kept))
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Cuts', size: { w: 1080, h: 1920 }, fps: 30,
+    scenes: [{ file: 'a.html', to: 0.6 }, { file: 'a.html', from: 1.2 }, 'c.html'],
+    audio: [{ file: 'click.wav', start: 0, volume: 1, to: 0.4 }, { file: 'click.wav', start: 0.8, volume: 1, from: 0.4 }] }))
+  await page.locator('#strips > div').nth(2).waitFor({ timeout: 15_000 })
+  await page.waitForTimeout(1500)
+  await page.locator('#note-list li', { hasText: 'cut from video' }).scrollIntoViewIfNeeded({ timeout: 15_000 })
+  const piece = await page.locator('#strips > div').nth(1).boundingBox()
+  const middle = [piece.x + piece.width / 2, piece.y + piece.height / 2]
+  await page.mouse.click(...middle)
+  await page.waitForTimeout(500)
+  for (const [theme, name] of [['dark', 'editing-selected'], ['light', 'editing-selected-light'], ['glass', 'editing-selected-glass']]) {
+    await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme)
+    await page.waitForTimeout(300)
+    await shot(name)
+  }
+  await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'))
+  for (const [name, x, dx] of [['editing-trimming', piece.x + piece.width - 3, -piece.width / 3], ['editing-moving', middle[0], -piece.width * 0.8]]) {
+    await page.mouse.move(x, middle[1])
+    await page.mouse.down()
+    await page.mouse.move(x + dx, middle[1], { steps: 6 })
+    await page.waitForTimeout(300)
+    await shot(name)
+    await page.keyboard.press('Escape')
+    await page.mouse.move(x, middle[1], { steps: 4 }) // back where it began: nothing is written
+    await page.mouse.up()
+    await page.waitForTimeout(500)
+  }
+  await page.setViewportSize({ width: 1000, height: 700 })
+  await page.mouse.click(...(await page.locator('#lanes .lane').first().boundingBox().then((b) => [b.x + b.width / 2, b.y + b.height / 2])))
+  await page.waitForTimeout(500)
+  await shot('editing-narrow')
 } finally {
   await app.close()
   for (const d of [dir, userData, exportDir]) rmSync(d, { recursive: true, force: true })

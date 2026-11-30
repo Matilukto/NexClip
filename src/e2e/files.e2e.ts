@@ -177,6 +177,8 @@ test('audio dragged from Files onto the Timeline lands at the drop Frame and pla
   const dir = project()
   const { app, page } = await launch({ project: dir })
   try {
+    // As short as CI's screen: the second sound row is then below the Timeline's fold.
+    await page.setViewportSize({ width: 1024, height: 720 })
     await expect(page.locator('#lanes .lane')).toHaveCount(1)
     await markScene(page)
 
@@ -215,6 +217,7 @@ test('audio dragged from Files onto the Timeline lands at the drop Frame and pla
     await page.keyboard.press('Space')
 
     // Drag the lane right by 0.2 s: its start moves to a Frame there. Far left clamps at 0.
+    await lane(page, 1).scrollIntoViewIfNeeded() // the rows scroll; the mouse reaches only what shows
     const box = await boxOf(lane(page, 1))
     const pps = (await page.locator('#tl-track').boundingBox())!.width / 1.5
     await page.mouse.move(box.x + 40, box.y + box.height / 2)
@@ -231,7 +234,8 @@ test('audio dragged from Files onto the Timeline lands at the drop Frame and pla
     await expect.poll(() => audioOf(dir)[1].start).toBe(0)
 
     // Removing drops it from project.json and keeps the file. The keyboard removes too.
-    await page.getByRole('button', { name: 'Remove tone.wav from the Timeline' }).click()
+    await lane(page, 1).click() // selects tone.wav
+    await page.locator('#delete').click()
     await expect.poll(() => audioOf(dir)).toEqual([{ file: 'sub/old.wav', start: 0, volume: 1 }])
     await expect(page.locator('#lanes .lane')).toHaveCount(1)
     expect(existsSync(join(dir, 'tone.wav'))).toBe(true)

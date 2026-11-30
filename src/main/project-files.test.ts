@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync,
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { copyIn, listFiles, readDrop, writeAudio } from './project-files'
+import { copyIn, listFiles, readDrop, writeTimeline } from './project-files'
 import { MAX_LISTED } from '../renderer/files/kind'
 import { ownWrite } from './owned-writes'
 
@@ -98,50 +98,83 @@ describe('listFiles', () => {
   }, 30_000) // 2005 files on Windows passed the 5 s default under a full parallel run (1 in 3, #82)
 })
 
-describe('writeAudio', () => {
-  it("writes only project.json's audio list, keeping every other key", async () => {
+describe('writeTimeline', () => {
+  // PROJECT's Timeline as the page parsed it, and one with this audio list.
+  const base = { scenes: [{ file: 'a.html' }], audio: [] }
+  const withAudio = (audio: unknown) => ({ ...base, audio })
+  const sound = (start: number) => ({ file: 'a.wav', start, volume: 1 })
+  const text = (dir: string) => readFileSync(join(dir, 'project.json'), 'utf8')
+
+  it("writes only project.json's scenes and audio, keeping every other key", async () => {
     const dir = project()
-    await writeAudio(dir, [{ file: 'a.wav', start: 1.5, volume: 1, junk: 1 }])
-    expect(read(dir)).toEqual({ ...PROJECT, audio: [{ file: 'a.wav', start: 1.5, volume: 1 }] })
+    await writeTimeline(dir, base, withAudio([{ ...sound(1.5), junk: 1 }]))
+    expect(read(dir)).toEqual({ ...PROJECT, audio: [sound(1.5)] })
     expect(readdirSync(dir)).toEqual(['project.json']) // no temp file left
+  })
+
+  it('writes pieces, whole Scenes as names, and keeps other keys', async () => {
+    const dir = project()
+    await writeTimeline(dir, base, { scenes: [{ file: 'a.html', to: 1 }, { file: 'a.html' }], audio: [] })
+    expect(read(dir)).toEqual({ ...PROJECT, scenes: [{ file: 'a.html', to: 1 }, 'a.html'], audio: [] })
   })
 
   it('refuses a list parseProject refuses or one naming a file outside the Project; the file is untouched', async () => {
     const dir = project()
-    const before = readFileSync(join(dir, 'project.json'), 'utf8')
-    await expect(writeAudio(dir, [{ file: 'a.wav', start: -1, volume: 1 }])).rejects.toThrow('audio[0].start')
-    await expect(writeAudio(dir, [{ file: '../a.wav', start: 0, volume: 1 }])).rejects.toThrow('inside the Project folder')
-    await expect(writeAudio(dir, 'all of them')).rejects.toThrow('"audio" must be a list')
+    const before = text(dir)
+    await expect(writeTimeline(dir, base, withAudio([sound(-1)]))).rejects.toThrow('audio[0].start')
+    await expect(writeTimeline(dir, base, withAudio([{ file: '../a.wav', start: 0, volume: 1 }]))).rejects.toThrow('inside the Project folder')
+    await expect(writeTimeline(dir, base, withAudio('all of them'))).rejects.toThrow('"audio" must be a list')
+    await expect(writeTimeline(dir, base, { scenes: [], audio: [] })).rejects.toThrow('"scenes"')
+    await expect(writeTimeline(dir, base, null)).rejects.toThrow()
     const out = temp('outside')
     writeFileSync(join(out, 'a.wav'), 'x')
+    writeFileSync(join(out, 'a.html'), 'x')
     symlinkSync(out, join(dir, 'link'), 'junction')
-    await expect(writeAudio(dir, [{ file: 'link/a.wav', start: 0, volume: 1 }])).rejects.toThrow('link/a.wav is outside the Project')
-    expect(readFileSync(join(dir, 'project.json'), 'utf8')).toBe(before)
+    await expect(writeTimeline(dir, base, withAudio([{ file: 'link/a.wav', start: 0, volume: 1 }]))).rejects.toThrow('link/a.wav is outside the Project')
+    await expect(writeTimeline(dir, base, { scenes: [{ file: 'link/a.html' }], audio: [] })).rejects.toThrow('link/a.html is outside the Project')
+    expect(text(dir)).toBe(before)
   })
 
   it('never writes over a project.json that is broken now', async () => {
     const dir = project({ size: { w: 3, h: 200 }, scenes: ['a.html'] })
-    await expect(writeAudio(dir, [])).rejects.toThrow('project.json has an error')
+    await expect(writeTimeline(dir, base, base)).rejects.toThrow('project.json has an error')
     writeFileSync(join(dir, 'project.json'), '{ nope')
-    await expect(writeAudio(dir, [])).rejects.toThrow('project.json has an error')
-    expect(readFileSync(join(dir, 'project.json'), 'utf8')).toBe('{ nope')
+    await expect(writeTimeline(dir, base, base)).rejects.toThrow('project.json has an error')
+    expect(text(dir)).toBe('{ nope')
   })
 
-  it('says to re-read when project.json changed since its own last write; its own writes are marked', async () => {
+  it("refuses an edit made over an outside change, and leaves Claude's file as it is", async () => {
+    const dir = project()
+    for (const theirs of [{ ...PROJECT, scenes: ['a.html', 'b.html'] }, { ...PROJECT, audio: [sound(2)] }]) {
+      writeFileSync(join(dir, 'project.json'), JSON.stringify(theirs))
+      await expect(writeTimeline(dir, base, { scenes: [{ file: 'a.html', to: 1 }], audio: [] })).rejects.toThrow('changed outside NexClip')
+      expect(text(dir)).toBe(JSON.stringify(theirs))
+    }
+  })
+
+  it('takes another spelling of the same Timeline as unchanged', async () => {
+    // Long forms, key order and a left-out volume say the same as the page's copy.
+    const dir = project({ ...PROJECT, scenes: [{ file: 'a.html' }], audio: [{ start: 2, file: 'a.wav' }] })
+    await writeTimeline(dir, withAudio([sound(2)]), base)
+    expect(read(dir).audio).toEqual([])
+  })
+
+  it('accepts an outside change to other keys, and says to re-read; its own writes are marked', async () => {
     const dir = project()
     const file = join(dir, 'project.json')
-    expect(await writeAudio(dir, [])).toBe(true) // first write: the page's copy may be older than the disk
+    expect(await writeTimeline(dir, base, base)).toBe(true) // first write: the page's copy may be older than the disk
     expect(ownWrite(file)).toBe(true)
-    expect(await writeAudio(dir, [{ file: 'a.wav', start: 0, volume: 1 }])).toBe(false)
-    writeFileSync(file, JSON.stringify({ ...PROJECT, scenes: ['a.html', 'b.html'] })) // Claude adds a Scene
+    expect(await writeTimeline(dir, base, withAudio([sound(0)]))).toBe(false)
+    writeFileSync(file, JSON.stringify({ ...read(dir), name: 'Renamed' }))
     expect(ownWrite(file)).toBe(false)
-    expect(await writeAudio(dir, [])).toBe(true)
-    expect(read(dir).scenes).toEqual(['a.html', 'b.html']) // merged with the disk, not the page's copy
+    expect(await writeTimeline(dir, withAudio([sound(0)]), base)).toBe(true)
+    expect(read(dir).name).toBe('Renamed')
   })
 
-  it('writes one after another: the last call wins', async () => {
+  it('quick edits land in order, each built on the one before', async () => {
     const dir = project()
-    await Promise.all([1, 2, 3, 4].map((s) => writeAudio(dir, [{ file: 'a.wav', start: s, volume: 1 }])))
+    const edits = [base, ...[1, 2, 3, 4].map((s) => withAudio([sound(s)]))]
+    await Promise.all(edits.slice(1).map((next, i) => writeTimeline(dir, edits[i], next)))
     expect(read(dir).audio[0].start).toBe(4)
   })
 })

@@ -23,6 +23,25 @@ spot to fix, or get an MP4 out. NexClip supplies those parts:
 - **Yours to edit.** A Project is a plain folder: `project.json`, the Scene pages, your files and `notes.json`. Open it
   in any editor, put it in git, hand it to someone else.
 
+## Editing the cut
+
+Click a piece on the Timeline to select it. Every edit saves to `project.json` at once; your Scene and sound files are
+never changed, and the Export plays exactly what the preview plays.
+
+| Do this | How |
+|---|---|
+| Cut the selected piece at the playhead | **Cut** or **S** |
+| Remove the selected piece from the video | **Delete** button or **Delete** key (also Backspace on a Mac) |
+| Trim | Drag a piece's edge. Drag it back to restore |
+| Move | Drag a Scene piece to a new place, or a sound to a new time. Arrow keys nudge a selected sound by one Frame |
+| Undo | **Undo** or **Ctrl+Z** |
+| Redo | **Redo**, **Ctrl+Y** or **Ctrl+Shift+Z** |
+
+On a Mac, Cmd replaces Ctrl. Drag the ruler or empty space to scrub. With Note mode on, dragging picks a span instead.
+Removing Scene pieces closes the gap; removing a sound leaves one, and sound does not move with the Scenes. Undo history
+lasts until the Project is closed or reloaded. If Claude (or you, in a text editor) changes the cut in `project.json`
+while it is open, NexClip takes that version and forgets the history rather than overwrite it.
+
 ## Run from source
 
 Windows 10 or 11, or a Mac with Apple silicon. Needs:

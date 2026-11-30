@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { createAudio, peaks, wavePath } from './audio'
+import { applyLanes, createAudio, peaks, soundSpan, wavePath } from './audio'
 
 // An AudioContext stand-in that records what each source was asked to do. Its clock is set by hand.
 function fakeContext() {
-  const sources: { buffer: unknown; started?: [number, number]; stopped: boolean; volume: number }[] = []
+  const sources: { buffer: unknown; started?: number[]; stopped: boolean; volume: number }[] = []
   const gain = () => ({ gain: { value: 1 }, connect: (n: unknown) => n, disconnect() {} })
   const ctx = {
     currentTime: 10,
@@ -11,7 +11,7 @@ function fakeContext() {
     destination: {},
     createGain: gain,
     createBufferSource() {
-      const s = { buffer: null as unknown, started: undefined as [number, number] | undefined, stopped: false, volume: 1 }
+      const s = { buffer: null as unknown, started: undefined as number[] | undefined, stopped: false, volume: 1 }
       sources.push(s)
       return {
         set buffer(b: unknown) {
@@ -19,7 +19,7 @@ function fakeContext() {
         },
         connect: (g: { gain: { value: number } }) => ((s.volume = g.gain.value), g),
         disconnect() {},
-        start: (when: number, offset: number) => void (s.started = [when, offset]),
+        start: (...args: number[]) => void (s.started = args),
         stop: () => void (s.stopped = true),
       }
     },
@@ -36,8 +36,8 @@ describe('createAudio', () => {
     audio.setLanes([lane(1, 3), lane(5, 2, 0.5), lane(0, 1)])
     audio.play(2)
     expect(sources.map((s) => s.started)).toEqual([
-      [10, 1], // 1 s into the file, now
-      [13, 0], // from its start, 3 s from now
+      [10, 1, 2], // 1 s into the file, now, its last 2 s
+      [13, 0, 2], // from its start, 3 s from now
     ])
     expect(sources.map((s) => s.volume)).toEqual([1, 0.5])
   })
@@ -50,7 +50,7 @@ describe('createAudio', () => {
     audio.stop()
     expect(sources[0].stopped).toBe(true)
     audio.play(3)
-    expect(sources[1].started).toEqual([10, 3])
+    expect(sources[1].started).toEqual([10, 3, 2])
     audio.play(4) // playing again without a stop never leaves the old source sounding
     expect(sources[1].stopped).toBe(true)
   })
@@ -73,6 +73,16 @@ describe('createAudio', () => {
     expect(sources[1].started![0]).toBeCloseTo(11.96)
   })
 
+  it('plays only the kept part of a sound', () => {
+    const { ctx, sources } = fakeContext()
+    const audio = createAudio(ctx as unknown as AudioContext)
+    audio.setLanes([{ ...lane(5, 20), from: 8, to: 11 }])
+    audio.play(6)
+    expect(sources[0].started).toEqual([10, 9, 2]) // 1 s into the piece: source second 9, 2 s left
+    audio.play(8)
+    expect(sources).toHaveLength(1) // the piece has ended
+  })
+
   it('mute silences the editor and unmute brings it back', () => {
     const { ctx } = fakeContext()
     const audio = createAudio(ctx as unknown as AudioContext)
@@ -80,6 +90,23 @@ describe('createAudio', () => {
     expect(audio.master.gain.value).toBe(0)
     audio.mute(false)
     expect(audio.master.gain.value).toBe(1)
+  })
+})
+
+describe('applyLanes', () => {
+  it('a lane never keeps a from or to that project.json no longer has', () => {
+    const buffer = { duration: 4 } as AudioBuffer
+    const old = new Map([['a.wav', { file: 'a.wav', start: 0, volume: 1, from: 1, to: 2, buffer }]])
+    expect(applyLanes([{ file: 'a.wav', start: 0, volume: 1 }], old)).toStrictEqual([{ file: 'a.wav', start: 0, volume: 1, buffer }])
+  })
+})
+
+describe('soundSpan', () => {
+  it('keeps from..to inside the file, and nothing once from is past its end', () => {
+    const a = { file: 'a.wav', start: 0, volume: 1 }
+    expect(soundSpan(a, 4)).toEqual({ from: 0, len: 4 })
+    expect(soundSpan({ ...a, from: 1, to: 9 }, 4)).toEqual({ from: 1, len: 3 })
+    expect(soundSpan({ ...a, from: 5 }, 4)).toEqual({ from: 5, len: 0 })
   })
 })
 

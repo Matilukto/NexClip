@@ -173,6 +173,12 @@
       <section class="window timeline" id="timeline" hidden>
         <div class="titlebar">
           <span class="title">Timeline</span>
+          <span class="edit-tools" id="edit-tools">
+            <button id="undo" aria-label="Undo" disabled><svg data-icon="arrow-undo"></svg><span class="label">Undo</span></button>
+            <button id="redo" aria-label="Redo" disabled><svg data-icon="arrow-undo" class="mirror"></svg><span class="label">Redo</span></button>
+            <button id="cut" aria-label="Cut" disabled><svg data-icon="scissors"></svg><span class="label">Cut</span><kbd class="label">S</kbd></button>
+            <button id="delete" aria-label="Delete" disabled><svg data-icon="delete"></svg><span class="label">Delete</span><kbd class="label">Del</kbd></button>
+          </span>
           <span class="zoom" id="zoom">
             <!-- one name; aria-pressed says the state (the toggle-button pattern). Shown when the Project has Audio files. -->
             <button id="mute" aria-label="Mute audio" aria-pressed="false" title="Mute audio (editor only)" hidden><svg data-icon="speaker-0 speaker-1.on speaker-mute.off"></svg></button>
@@ -184,15 +190,20 @@
         <p class="tl-waiting" id="tl-waiting" hidden>The Timeline fills when Claude writes the first Scene.</p>
         <div class="tl-scroll" id="tl-scroll">
           <div class="tl-track" id="tl-track">
-            <div class="ruler" id="ruler"></div>
-            <div class="note-lane" id="note-lane"></div>
-            <div class="strips" id="strips"></div>
+            <div class="tl-head">
+              <div class="ruler" id="ruler"></div>
+              <div class="note-lane" id="note-lane"></div>
+              <div class="strips" id="strips"></div>
+            </div>
             <div class="lanes" id="lanes"></div>
             <div class="playhead" id="playhead"></div>
             <div class="drop-at" id="drop-at" hidden></div>
           </div>
         </div>
       </section>
+      <div class="splitter" id="split-side" role="separator" tabindex="0" aria-label="Left column width" aria-orientation="vertical" title="Drag to resize. Double-click for the default size."></div>
+      <div class="splitter" id="split-notes" role="separator" tabindex="0" aria-label="Notes width" aria-orientation="vertical" title="Drag to resize. Double-click for the default size."></div>
+      <div class="splitter" id="split-timeline" role="separator" tabindex="0" aria-label="Timeline height" aria-orientation="horizontal" title="Drag to resize. Double-click for the default size."></div>
     </main>
     <!-- One toast for the app ("Prompt copied"); toast() in dom.ts shows it. -->
     <!-- The live region stays in the page; the pill inside it appears, so screen readers announce it. -->

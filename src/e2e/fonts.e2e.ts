@@ -15,6 +15,7 @@ test('the editor loads its fonts from the app, never from a font host on the int
       }),
   })
   try {
+    await page.waitForLoadState('load') // the window is here before its stylesheet, which declares the faces
     // Each face the look uses loads (a missing file would leave document.fonts.load empty, not throw).
     for (const font of ['22px "Archivo Black"', '400 16px Geist', '600 16px Geist', '500 12px "Geist Mono"'])
       expect(await page.evaluate((f) => document.fonts.load(f).then((faces) => faces.length), font), font).toBeGreaterThan(0)

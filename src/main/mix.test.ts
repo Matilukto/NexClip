@@ -87,6 +87,20 @@ describe.skipIf(skip)('remuxArgs', () => {
     expect(duration(out, 'a:0')).toBeCloseTo(3, 1)
   }, 30_000)
 
+  it('mixes only from..to, placed at start', () => {
+    const out = mixInto('cut.mp4', [{ file: 'long.wav', start: 1, volume: 1, from: 4, to: 5 }])
+    expect(peak(out, 0.1, 0.9)).toBeLessThan(-60)
+    expect(peak(out, 1.2, 1.8)).toBeGreaterThan(-30)
+    expect(peak(out, 2.2, 2.9)).toBeLessThan(-60)
+  }, 30_000)
+
+  it('still writes the video when a piece starts past the end of its sound file', () => {
+    const out = mixInto('beyond.mp4', [{ file: 'tone.wav', start: 0, volume: 1, from: 5 }, { file: 'long.wav', start: 0, volume: 1, to: 1 }])
+    expect(duration(out, 'v:0')).toBeCloseTo(3, 1)
+    expect(peak(out, 0.2, 0.8)).toBeGreaterThan(-30)
+    expect(peak(out, 1.2, 2.9)).toBeLessThan(-60)
+  }, 30_000)
+
   it('gives a silent track as long as the video when the only file starts after the video ends', () => {
     for (const start of [5, 1e18]) {
       const out = mixInto('late.mp4', [{ file: 'tone.wav', start, volume: 1 }])
@@ -99,6 +113,13 @@ describe.skipIf(skip)('remuxArgs', () => {
 describe.skipIf(skip)('audioInputs', () => {
   it('resolves each file inside the Project folder', async () => {
     expect(await audioInputs(dir, [{ file: 'tone.wav', start: 0.5, volume: 0.6 }])).toEqual([{ file: 'tone.wav', path: join(dir, 'tone.wav'), start: 0.5, volume: 0.6 }])
+  })
+
+  it('keeps from and to, and refuses anything else there, which goes into the filter string', async () => {
+    const piece = { file: 'long.wav', start: 0, volume: 1, from: 1, to: 2 }
+    expect(await audioInputs(dir, [piece])).toEqual([{ ...piece, path: join(dir, 'long.wav') }])
+    for (const bad of [{ from: '1,amovie=x' }, { from: -1 }, { from: NaN }, { to: '2[x]' }, { from: 2, to: 2 }, { to: 0 }])
+      await expect(audioInputs(dir, [{ file: 'long.wav', start: 0, volume: 1, ...bad }])).rejects.toThrow('bad from or to')
   })
 
   it('stops at a missing file and names it', async () => {

@@ -1,13 +1,14 @@
 import { constants, statSync } from 'node:fs'
 import { copyFile, lstat, readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { basename, extname, join, relative, sep } from 'node:path'
-import { parseProject } from '../renderer/viewer/project'
+import { parseProject, serializeScene } from '../renderer/viewer/project'
 import { staysUnder } from './file-under'
 import { lastOwnWrite, writeOwned } from './owned-writes'
 import { MAX_LISTED } from '../renderer/files/kind'
 
 const MAX_FILE = 2 ** 30 // a whole audio file is decoded in memory; an hour of 48 kHz stereo WAV is ~700 MB
 const MAX_PROJECT_JSON = 2 ** 20
+const CHANGED_OUTSIDE = 'project.json changed outside NexClip. It was reloaded; make the edit again'
 
 /**
  * Copies a file dropped on the window into the Project folder, any kind, and returns its name there. A name already taken
@@ -70,32 +71,46 @@ export async function listFiles(dir: string) {
 let writing: Promise<unknown> = Promise.resolve()
 
 /**
- * Sets project.json's `audio` list, merged into the file as it is on disk now: every other key stays as Claude wrote it.
- * Refuses a list parseProject refuses, a file that leads outside the Project (by name or by a link) and a project.json
- * that is broken now. Calls run one after another, so the last one wins. Returns true when the file had changed since
- * the app's own last write: the page's copy is older, so it must read the file again.
+ * Saves a Timeline edit: project.json's `scenes` and `audio`, merged into the file as it is on disk now, so every other
+ * key stays as Claude wrote it. `base` is the Timeline the edit started from: when the disk's no longer matches it,
+ * someone else changed it, and the edit is refused rather than written over theirs. Also refuses a Timeline parseProject
+ * refuses, a file that leads outside the Project (by name or by a link) and a project.json that is broken now. Calls run
+ * one after another. Returns true when the file had changed since the app's own last write: the page's copy of the other
+ * keys may be older, so it must read the file again.
  */
-export function writeAudio(dir: string, list: unknown): Promise<boolean> {
-  const run = writing.then(() => setAudio(dir, list))
+export function writeTimeline(dir: string, base: unknown, next: unknown): Promise<boolean> {
+  const run = writing.then(() => setTimeline(dir, base, next))
   writing = run.catch(() => {})
   return run
 }
 
-async function setAudio(dir: string, list: unknown) {
+// The two keys the app writes. Anything else the page sends is ignored.
+const timelineOf = (v: unknown) => {
+  const { scenes, audio } = (v ?? {}) as Record<string, unknown>
+  return { scenes, audio }
+}
+
+async function setTimeline(dir: string, base: unknown, next: unknown) {
   const file = join(dir, 'project.json')
   if (!staysUnder(dir, file)) throw new Error('project.json links outside the Project')
   const before = await readFile(file, 'utf8').catch(() => '')
   let json: Record<string, unknown>
+  let disk: ReturnType<typeof parseProject>
   try {
     json = JSON.parse(before)
-    parseProject(json)
+    disk = parseProject(json)
   } catch {
     throw new Error('project.json has an error. Fix it, save, then try again')
   }
-  const { audio } = parseProject({ ...json, audio: list })
-  const away = audio.find((a) => !staysUnder(dir, join(dir, a.file)))
-  if (away) throw new Error(`Audio file ${away.file} is outside the Project`)
-  const text = JSON.stringify({ ...json, audio }, null, 2) + '\n'
+  // Both parsed, so key order and short forms do not count as a change.
+  const lists = (p: ReturnType<typeof parseProject>) => JSON.stringify([p.scenes, p.audio])
+  if (lists(disk) !== lists(parseProject({ ...json, ...timelineOf(base) }))) throw new Error(CHANGED_OUTSIDE)
+  const { scenes, audio } = parseProject({ ...json, ...timelineOf(next) })
+  for (const [kind, list] of [['Scene', scenes], ['Audio', audio]] as const) {
+    const away = list.find((x) => !staysUnder(dir, join(dir, x.file)))
+    if (away) throw new Error(`${kind} file ${away.file} is outside the Project`)
+  }
+  const text = JSON.stringify({ ...json, scenes: scenes.map(serializeScene), audio }, null, 2) + '\n'
   if (Buffer.byteLength(text) > MAX_PROJECT_JSON) throw new Error('project.json would be too large')
   const stale = before !== lastOwnWrite(file)
   await writeOwned(file, text)
