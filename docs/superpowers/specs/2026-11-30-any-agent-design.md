@@ -14,8 +14,8 @@ NexClip is for all users, and they use different AI coding agents. Today it assu
 2. The editor opens without any particular agent installed.
 3. Connecting is the same for every agent: copy one prompt and paste it. Nothing to install first.
 4. **Install skill** and **Update skill** stay, with one skill written for any agent.
-4. The app, the instructions and the docs say "agent", not "Claude".
-5. Existing Projects and Claude users keep working.
+5. The app, the instructions and the docs say "agent", not "Claude".
+6. Existing Projects and Claude users keep working.
 
 **Not in this design:** detecting agents, the app's installer and updates, a live link to an agent (no server, no MCP), showing which agent is connected, agents with no access to local files, and instructions for agents that work on NexClip's own source code.
 
