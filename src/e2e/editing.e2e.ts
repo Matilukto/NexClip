@@ -213,8 +213,12 @@ test('during an Export all four are disabled, and the keys do nothing', async ()
     await page.locator('#export').click()
     await expect(page.locator('#export-label')).toHaveText('Cancel')
     await expect.poll(() => enabled(page)).toEqual([])
+    // The Scene holds Frame 30 of 90: the keys always arrive in the middle of the encode, however slow the machine.
+    await expect(page.locator('#export-status')).toHaveText('Exporting 33%')
     for (const key of ['Delete', 's', 'ControlOrMeta+z']) await page.keyboard.press(key)
     await page.locator('#export').click() // Cancel
+    // The cancel takes effect once the held Frame is drawn.
+    await page.evaluate(() => (document.querySelector<HTMLIFrameElement>('iframe[data-scene="a.html"]')!.contentWindow as unknown as { openGate(): void }).openGate())
     await expect(page.locator('#export-status')).toHaveText('Export cancelled')
     await expect(button(page, 'undo')).toBeEnabled()
     expect(readFileSync(join(dir, 'project.json'), 'utf8')).toBe(before)
