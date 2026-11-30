@@ -326,7 +326,12 @@ async function openProject(dir: string, opened: Project & { name: string }, sess
     const base = timeline()
     project = { ...project, ...next }
     // Other pieces: the Scene list, Notes and Timeline redraw at once, and only pages the video did not have open.
-    if (next.scenes !== base.scenes) void reload(sync())
+    if (next.scenes !== base.scenes) {
+      const fresh = sync()
+      const redrawn = reload(fresh)
+      // A page still opening is in the reload queue, so an Export waits for it: else the video leaves that Scene out.
+      if (fresh.length) queue = Promise.all([queue.catch(() => {}), redrawn]).then(() => {})
+    }
     void loadAudio(true)
     void files.refresh()
     edits++

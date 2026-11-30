@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -343,4 +344,38 @@ test('a save landing while a Scene piece is dragged keeps the drag; an outside c
     await expect(strips(page)).toHaveCount(1)
     expect(scenes(dir)).toEqual(['a.html'])
   })
+})
+
+test('an Export started while an undone Scene is still opening waits for it, and has all of it', async () => {
+  const dir = project()
+  writeFileSync(join(dir, 'a.html'), '<canvas id="c" width="1080" height="1080"></canvas><script>window.TOTAL = 3; window.renderAt = () => {}</script>') // no Export gate
+  // Opens slowly, but only once armed: its canvas and TOTAL are there at once, window.ready 3 s later.
+  writeFileSync(
+    join(dir, 'slow.html'),
+    `<canvas id="c" width="1080" height="1080"></canvas><script>
+      window.TOTAL = 1
+      window.renderAt = () => {}
+      window.ready = new Promise((done) => setTimeout(done, parent.slow ? 3000 : 0))
+    </script>`,
+  )
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 1080, h: 1080 }, fps: 30, scenes: ['a.html', 'slow.html'] }))
+  const outDir = mkdtempSync(join(tmpdir(), 'nexclip-editing-out-'))
+  const out = join(outDir, 'out.mp4')
+  const { app, page } = await launch({ project: dir, onLaunch: answerSave(out) })
+  try {
+    await clickAt(page, strips(page).nth(1), 3.5, 4)
+    await page.keyboard.press('Delete')
+    await expect.poll(() => scenes(dir)).toEqual(['a.html'])
+    await expect(button(page, 'undo')).toBeEnabled()
+    await page.evaluate(() => ((window as unknown as { slow: boolean }).slow = true))
+    await button(page, 'undo').click()
+    await page.waitForFunction(() => document.querySelector<HTMLIFrameElement>('iframe[data-scene="slow.html"]')?.contentDocument?.querySelector('canvas#c'))
+    await page.locator('#export').click()
+    await expect(page.locator('#export-status')).toHaveText(/^(Exported |.*not open|Export failed)/, { timeout: 90_000 })
+    await expect(page.locator('#export-status')).toHaveText(/^Exported /)
+    expect(Number(execFileSync('ffprobe', ['-v', 'error', '-count_frames', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_frames', '-of', 'csv=p=0', out], { encoding: 'utf8', timeout: 30_000 }).trim())).toBe(120)
+  } finally {
+    await app.close()
+    for (const d of [dir, outDir]) rmSync(d, { recursive: true, force: true, maxRetries: 10 })
+  }
 })
