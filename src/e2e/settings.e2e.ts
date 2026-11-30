@@ -65,6 +65,12 @@ test('Settings opens as a modal panel: a section nav, a header naming the sectio
     // The skill has its own row, which says what is installed: ready-env's home has one of the two copies.
     await expect(panel(page).locator('#settings-skill-text')).toContainText('Optional')
     await expect(panel(page).getByRole('button', { name: 'Install skill' })).toBeVisible()
+    const lines = () => panel(page).locator('#settings-skill').evaluate((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size
+    })
+    expect(await lines()).toBe(1) // the label never wraps beside the long line under the name
     // The same fact the app finds: ffmpeg on the PATH it inherits from this process.
     const ffmpeg = (() => {
       try {
@@ -146,7 +152,7 @@ test('idle minutes change the pill live and survive a restart', async () => {
     const dir = project(root, 'Alpha')
     const userData = join(root, 'user')
     let { app, page } = await launch({ project: dir, userData })
-    const pill = page.locator('#claude-status')
+    const pill = page.locator('#agent-status')
     await expect(pill).toHaveAttribute('data-s', 'idle')
     await page.clock.install()
     await settingsButton(page).click()
@@ -189,13 +195,13 @@ test('idle minutes change the pill live and survive a restart', async () => {
     await app.close()
 
     ;({ app, page } = await launch({ project: dir, userData }))
-    await expect(page.locator('#claude-status')).toHaveAttribute('data-s', 'idle')
+    await expect(page.locator('#agent-status')).toHaveAttribute('data-s', 'idle')
     await page.clock.install()
     await settingsButton(page).click()
     await expect(page.getByLabel('Idle minutes')).toHaveValue('2')
-    await expect(page.locator('#claude-status')).toHaveAttribute('data-s', 'active') // the click
+    await expect(page.locator('#agent-status')).toHaveAttribute('data-s', 'active') // the click
     await page.clock.fastForward(121_000)
-    await expect(page.locator('#claude-status')).toHaveAttribute('data-s', 'idle')
+    await expect(page.locator('#agent-status')).toHaveAttribute('data-s', 'idle')
     await app.close()
   } finally {
     cleanUp(root)

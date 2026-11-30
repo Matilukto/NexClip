@@ -14,7 +14,7 @@ import { fileKind } from './files/kind'
 import { nexclip, type Instructions } from './bridge'
 import { $, errorText, toast } from './dom'
 import { connectPrompt, fixPrompt } from './agent/connect-prompt'
-import { wireClaudeStatus } from './agent/status-ui'
+import { wireAgentStatus } from './agent/status-ui'
 import { wireSettings } from './settings/settings-ui'
 import { fillIcons, icon } from './icons'
 import { wireSetup } from './setup/setup-ui'
@@ -742,7 +742,7 @@ function showSetUp(dir: string) {
   showName(folderName(dir), ' · set up')
   stage.insertAdjacentHTML(
     'beforeend',
-    '<div class="set-up"><h2>Drop your files in.<br><b>Claude builds the rest.</b></h2><p>Put pictures, PDFs and audio in the folder. Then Connect Claude and paste the prompt into Claude Code.</p></div>',
+    '<div class="set-up"><h2>Drop your files in.<br><b>Your agent builds the rest.</b></h2><p>Put pictures, PDFs and audio in the folder. Then Connect Agent and paste the prompt into your AI agent.</p></div>',
   )
   for (const id of ['scenes-waiting', 'timeline', 'tl-waiting', 'note-tools']) $(id).hidden = false
   for (const id of ['tl-scroll', 'zoom']) $(id).hidden = true
@@ -804,7 +804,7 @@ state
       void readProject(current).then(() => location.reload(), () => {})
     })
     if (current) {
-      void wireClaudeStatus(opened) // shows Connect once it knows which face it has
+      void wireAgentStatus(opened) // shows Connect once it knows which face it has
       projectState = project === SET_UP ? 'set-up' : project ? 'ready' : 'error'
       $('connect').addEventListener('click', () =>
         copyPrompt(connectPrompt({ project: current, session, instructions: instructions.build, state: projectState })),

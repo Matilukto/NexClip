@@ -1,5 +1,5 @@
 // The two prompts NexClip copies for the user's AI agent: the Connect prompt and the fix prompt (GLOSSARY).
-import { HANDSHAKE } from './status'
+import { HANDSHAKES } from './status'
 
 const NEXT = {
   'set-up': 'Ask me the format (9:16, 16:9, 1:1), safe zone on or off, and 30 or 60 fps, then ask what the video is about and build the Scenes.',
@@ -18,7 +18,7 @@ const oneLine = (path: string) => path.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, '?')
 export const connectPrompt = ({ project, session, instructions, state }: { project: string; session: string; instructions: string; state: keyof typeof NEXT }) =>
   `${follow(instructions)}
 ${checkFirst(project, session)}
-Then write ${HANDSHAKE} in the Project so NexClip shows you as connected.
+Then write ${HANDSHAKES[0]} in the Project so NexClip shows you as connected.
 ${NEXT[state]}`
 
 // The path has a line of its own: it may hold spaces.
