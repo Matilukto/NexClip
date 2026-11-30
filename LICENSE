@@ -74,3 +74,16 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+Libraries shipped with NexClip:
+
+mediabunny 1.66.2, by Vanilagy and contributors, is built into the app, unmodified. It is under the Mozilla Public
+License 2.0 (https://mozilla.org/MPL/2.0/), not the MIT License. Its source code is available at
+https://github.com/Vanilagy/mediabunny.
+
+lazy-val, by Vladimir Krivosheev, is under the MIT License (https://github.com/develar/lazy-val).
+
+The other libraries in the app's node_modules folder keep their own licence files there. The licences of Electron and
+Chromium are in the files beside the program (LICENSE.electron.txt and LICENSES.chromium.html).
