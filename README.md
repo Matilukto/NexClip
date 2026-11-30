@@ -36,7 +36,7 @@ An agent is **tested** only after a real run: it connects from the copied prompt
 
 | Agent | Status |
 |---|---|
-| Claude Code | May work. Used with earlier versions; not yet run with these instructions |
+| Claude Code | Tested on Windows, 2026-11-30: connected from the copied prompt, built a short video and fixed a Note |
 | Codex | May work. Not yet run |
 | Other agents with the access above | May work. Not yet run |
 
