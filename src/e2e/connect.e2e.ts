@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { launch } from './launch'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 
 // Best effort: Electron's helper processes can hold the profile or a watched folder a moment past close on Windows.
 const cleanUp = (root: string) => {
@@ -47,6 +47,9 @@ test('opening a Project writes the Session file; Connect Claude copies the Conne
     expect(prompt).toContain(`Project folder (open in NexClip now): ${empty}\n`)
     expect(prompt).toContain(`read ${join(realpathSync(userData), 'session.json')} and confirm`)
     expect(prompt).toContain('30 or 60 fps')
+    // The instructions it names are a real file: the app's own.
+    const named = /^Instructions file: (.+)$/m.exec(prompt)![1]
+    expect([basename(named), existsSync(named)]).toEqual(['SKILL.md', true])
     await expect(page.locator('#toast')).toBeHidden() // it goes by itself
 
     // Another Project: the Session file follows, and the prompt no longer asks the Set-up questions.

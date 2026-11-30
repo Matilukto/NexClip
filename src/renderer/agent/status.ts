@@ -4,7 +4,7 @@
 export const IDLE_MS = 15 * 60_000
 
 /** Claude's handshake in the Project (ADR 0005): the Connect prompt asks for it, its existence means connected. */
-export const HANDSHAKE = '.nexclip/claude.json'
+export const HANDSHAKE = '.nexclip/agent.json'
 
 /**
  * The Claude status (GLOSSARY, ADR 0005): none until the handshake exists, then active until idleMs have passed since

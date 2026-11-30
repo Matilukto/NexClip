@@ -11,10 +11,10 @@ import { DEFAULT_RESOLUTION, exportResolutions, type ExportResolution } from './
 import { wireNotes } from './notes/notes-ui'
 import { wireFiles } from './files/files-ui'
 import { fileKind } from './files/kind'
-import { nexclip } from './bridge'
+import { nexclip, type Instructions } from './bridge'
 import { $, errorText, toast } from './dom'
-import { connectPrompt, fixPrompt } from './claude/connect-prompt'
-import { wireClaudeStatus } from './claude/status-ui'
+import { connectPrompt, fixPrompt } from './agent/connect-prompt'
+import { wireClaudeStatus } from './agent/status-ui'
 import { wireSettings } from './settings/settings-ui'
 import { fillIcons, icon } from './icons'
 import { wireSetup } from './setup/setup-ui'
@@ -115,8 +115,8 @@ function thumbOf(c: HTMLCanvasElement) {
 }
 const projectUrl = (file: string) => `/project/${file.split('/').map(encodeURIComponent).join('/')}`
 
-/** session: the Session file's path, which the fix prompt names. */
-async function openProject(dir: string, opened: Project & { name: string }, session: string) {
+/** session and instructions: the paths the fix prompt names. */
+async function openProject(dir: string, opened: Project & { name: string }, session: string, instructions: Instructions) {
   let project = opened
   let projectError: string | undefined // project.json broke after opening; the last good Scene order keeps playing
   // shortcut: every Scene page stays loaded, so the next one is always preloaded; keep only current + next if long Projects use too much memory.
@@ -272,7 +272,7 @@ async function openProject(dir: string, opened: Project & { name: string }, sess
     paused: () => viewerPaused,
     seek: (t) => (tr.pause(), tr.seek(t)),
     changed: tl.layoutNotes,
-    copyPrompt: (open) => copyPrompt(fixPrompt({ project: dir, session, open })),
+    copyPrompt: (open) => copyPrompt(fixPrompt({ project: dir, session, instructions: instructions.fix, open })),
   })
   tl.showNotes(notes)
   const mute = $('mute')
@@ -795,7 +795,7 @@ void ready.then(() => Promise.all([state.catch(() => ({ recent: [] })), nexclip.
   wireSettings(recentButtons(recent), settings),
 ).catch((e) => console.error('[nexclip] Settings could not start:', e)) // it stays disabled; the console says why
 state
-  .then(async ({ current, recent, session, opened }) => {
+  .then(async ({ current, recent, session, instructions, opened }) => {
     $('recent').replaceChildren(...recentButtons(recent))
     const project = await readProject(current).catch((e) => {
       showError(errorText(e), 'Project error')
@@ -807,11 +807,11 @@ state
       void wireClaudeStatus(opened) // shows Connect once it knows which face it has
       projectState = project === SET_UP ? 'set-up' : project ? 'ready' : 'error'
       $('connect').addEventListener('click', () =>
-        copyPrompt(connectPrompt({ project: current, session, state: projectState })),
+        copyPrompt(connectPrompt({ project: current, session, instructions: instructions.build, state: projectState })),
       )
     }
     if (project === SET_UP) return showSetUp(current!)
-    if (project) return openProject(current!, project, session).catch((e) => showError(errorText(e)))
+    if (project) return openProject(current!, project, session, instructions).catch((e) => showError(errorText(e)))
     if (project === null) {
       showError('Open a Project folder, or drop one on the window.', 'No Project')
       const open = Object.assign(document.createElement('button'), { className: 'primary', innerHTML: icon('folder-open') + 'Open folder' })

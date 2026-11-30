@@ -1,7 +1,7 @@
 import type { Settings, Theme } from '../../main/settings'
 import type { Checks } from '../../main/setup-checks'
 import { nexclip } from '../bridge'
-import { setIdleMinutes } from '../claude/status-ui'
+import { setIdleMinutes } from '../agent/status-ui'
 import { $, errorText } from '../dom'
 import { icon } from '../icons'
 import { probeH264 } from '../viewer/probe'

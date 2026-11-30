@@ -3,11 +3,15 @@ import type { Checks, Media } from '../main/setup-checks'
 import type { UpdateStatus } from '../main/update-status'
 import type { Audio, Timeline } from './viewer/project'
 
+/** Full paths to the instructions that come with the app. */
+export type Instructions = { build: string; fix: string }
+
 /** What main offers the app page (src/preload/index.ts). */
 export type Bridge = {
   project: {
-    /** session: the Session file's absolute path (ADR 0005). opened: which open of a Project this is (a reload keeps it). */
-    state(): Promise<{ current: string | null; recent: string[]; session: string; opened: number }>
+    /** session: the Session file's absolute path (ADR 0005). instructions: the app's own SKILL.md and fix-notes.md
+     *  (ADR 0009). opened: which open of a Project this is (a reload keeps it). */
+    state(): Promise<{ current: string | null; recent: string[]; session: string; instructions: Instructions; opened: number }>
     choose(): Promise<string | undefined>
     /** A drop on the window: one folder opens as a Project, files are copied into the open one. Resolves to a message. */
     drop(files: File[], mayOpen: boolean): Promise<string | undefined>

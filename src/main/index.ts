@@ -249,7 +249,9 @@ app.whenReady().then(() => {
     return checks()
   })
   win.on('closed', () => (stopWatch(), nativeTheme.off('updated', paintGround)))
-  handle('project:state', () => ({ current: projectDir, recent: readRecent(), session: sessionFile(), opened: opens }))
+  // instructions: the app's own, which the copied prompts name.
+  const instructions = { build: join(SKILL_FROM, 'SKILL.md'), fix: join(SKILL_FROM, 'fix-notes.md') }
+  handle('project:state', () => ({ current: projectDir, recent: readRecent(), session: sessionFile(), instructions, opened: opens }))
   // A drop on the window: one folder opens as a Project (unless an Export runs), files are copied into the open one. The
   // paths come from the preload, which takes them from a real OS drop only (ADR 0004).
   handle('project:drop', (_e, paths: unknown, mayOpen: unknown) => {
