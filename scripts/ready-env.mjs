@@ -1,13 +1,13 @@
 // Every e2e and shot launch gets past the Setup window (#89) without touching the real home: this points USERPROFILE /
-// HOME at a temp home holding a copy of skills/nexclip, and puts a dummy claude on PATH (CI has no Claude Code; the
-// app only looks for it). ffmpeg and Chrome or Edge come from the machine. Launches spread process.env, so they all
+// HOME at a temp home holding one installed copy of skills/nexclip (current, so nothing asks to be updated). No agent is
+// needed. ffmpeg and Chrome or Edge come from the machine. Launches spread process.env, so they all
 // inherit it. Playwright runs it as globalSetup (its return is the teardown); the shot scripts call it themselves.
 // It also holds one lock per repo (in the git dir every worktree shares), so parallel agents' Electron runs queue
 // instead of starving the machine into false timeouts.
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { delimiter, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const alive = (pid) => {
@@ -50,12 +50,7 @@ export default function readyEnv() {
   const release = holdLock(resolve(root, gitDir, 'nexclip-e2e.lock'))
   const home = mkdtempSync(join(tmpdir(), 'nexclip-home-'))
   cpSync(fileURLToPath(new URL('../skills/nexclip', import.meta.url)), join(home, '.claude', 'skills', 'nexclip'), { recursive: true })
-  const bin = join(home, 'bin')
-  mkdirSync(bin)
-  writeFileSync(join(bin, process.platform === 'win32' ? 'claude.cmd' : 'claude'), '', { mode: 0o755 })
   process.env.USERPROFILE = process.env.HOME = home
-  process.env.PATH = bin + delimiter + (process.env.PATH ?? '')
-  process.env.NEXCLIP_DUMMY_BIN = bin // a PATH of only this: Claude Code found, ffmpeg missing (the Setup prompt)
   process.env.NEXCLIP_HIDDEN ||= '1' // no window on screen, no focus steal (#91); NEXCLIP_HIDDEN=0 shows them for debugging
   return () => {
     try {

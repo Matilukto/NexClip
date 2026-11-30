@@ -1,4 +1,5 @@
 import type { Settings, Theme } from '../../main/settings'
+import type { Checks } from '../../main/setup-checks'
 import { nexclip } from '../bridge'
 import { setIdleMinutes } from '../claude/status-ui'
 import { $, errorText } from '../dom'
@@ -18,8 +19,28 @@ export function wireSettings(recent: HTMLElement[], settings: Settings) {
   const panel = $('settings-panel') as HTMLDialogElement
   const input = $('idle-minutes') as HTMLInputElement
   const say = (text: string) => ($('settings-status').textContent = text)
+  // The skill row (Setup section): the Setup window's row and button, here because a missing skill never opens that window.
+  const skillButton = $('settings-skill') as HTMLButtonElement
+  const skillText = $('settings-skill-text')
+  const drawSkill = (checks: Checks) => {
+    const row = setupRows(checks, osOf(navigator.platform)).find((r) => r.id === 'skill')!
+    skillText.textContent = row.detail
+    skillButton.textContent = row.skill === 'outdated' ? 'Update skill' : 'Install skill'
+    skillButton.hidden = !row.skill
+  }
+  const checkFailed = (e: unknown) => (skillText.textContent = errorText(e))
+  skillButton.addEventListener('click', () => {
+    skillButton.disabled = true
+    nexclip
+      .installSkill()
+      // A failed install may still have filled one folder: show what is there now, then why.
+      .then(drawSkill, (e) => nexclip.tools().then((c) => (drawSkill(c), checkFailed(e))))
+      .catch(checkFailed)
+      .finally(() => (skillButton.disabled = false))
+  })
   button.addEventListener('click', () => {
     say('') // an old refusal is not news
+    void nexclip.tools().then(drawSkill, checkFailed) // as installed now: the Setup window or the user may have changed it
     panel.showModal()
     button.setAttribute('aria-expanded', 'true')
   })
@@ -110,8 +131,8 @@ export function wireSettings(recent: HTMLElement[], settings: Settings) {
         `<span>${label} <b class="${ok ? '' : 'no'}">${icon(ok ? 'checkmark-circle' : 'dismiss-circle')}${ok ? 'yes' : 'no'}</b></span>`
       encoder.innerHTML =
         item('H.264 hardware', h264.hardware) + item('H.264 software', h264.software) + item('ffmpeg 4.4+', tools.ffmpeg) + item('ffprobe', tools.ffprobe) +
-        // the rest of the Setup window's rows (its ffmpeg row is the two above)
-        setupRows(tools, osOf(navigator.platform)).filter((r) => r.id !== 'ffmpeg').map((r) => item(r.name, r.ok)).join('')
+        // the Setup window's other required row (its ffmpeg row is the two above; the optional skill has its own row below)
+        setupRows(tools, osOf(navigator.platform)).filter((r) => r.id === 'browser').map((r) => item(r.name, r.ok)).join('')
       console.log('[nexclip] probe', JSON.stringify({ h264, tools }))
     },
     (e) => (encoder.textContent = `Startup check failed: ${e}`),

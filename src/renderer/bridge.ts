@@ -37,7 +37,7 @@ export type Bridge = {
   media(): Promise<Media>
   /** The checks again, after re-reading PATH from the registry on Windows (an install since launch). */
   recheckTools(): Promise<Checks>
-  /** Copies the repo's skill over the installed one (main fixes both paths), then checks again. */
+  /** Installs or updates the skill in both folders (main fixes the paths; an update asks first), then checks again. */
   installSkill(): Promise<Checks>
   /** settings.json in app data. Each setter resolves to the value saved; main refuses idle minutes but 1 to 120 and a
    *  theme but dark, light, glass or system. setTheme also repaints the page (the preload keeps data-theme on <html>). */

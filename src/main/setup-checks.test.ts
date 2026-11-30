@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
-import { ffmpegNewEnough, ffmpegVersion, findOnPath, hashFolder, installSkill, mergePath, skillState, withInstallDirs } from './setup-checks'
+import { ffmpegNewEnough, ffmpegVersion, findOnPath, hashFolder, installSkill, installSkills, mergePath, outdatedFolders, skillFolders, skillsState, skillState, withInstallDirs } from './setup-checks'
 
 const made: string[] = []
 afterEach(() => made.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })))
@@ -82,6 +82,47 @@ it('a failed install leaves the installed copy as it was', () => {
   expect(() => installSkill(join(from, 'gone'), to)).toThrow(/missing/)
   expect(readFileSync(join(to, 'SKILL.md'), 'utf8')).toBe('my own edit')
   expect(readdirSync(dirname(to))).toEqual(['nexclip']) // nothing left beside it for Claude Code to load as a skill
+})
+
+it('installs into Claude Code’s folder and the shared agents folder', () => {
+  expect(skillFolders('/h')).toEqual([join('/h', '.claude', 'skills', 'nexclip'), join('/h', '.agents', 'skills', 'nexclip')])
+})
+
+it('has one state for both folders: an old copy anywhere is outdated, else a gap is missing', () => {
+  const from = skill(folder())
+  const to = skillFolders(folder())
+  expect(skillsState(from, to)).toBe('missing')
+  installSkill(from, to[0])
+  expect(skillsState(from, to)).toBe('missing')
+  writeFileSync(join(to[0], 'SKILL.md'), 'old')
+  expect([skillsState(from, to), outdatedFolders(from, to)]).toEqual(['outdated', [to[0]]])
+  installSkills(from, to)
+  expect([skillsState(from, to), outdatedFolders(from, to)]).toEqual(['current', []])
+})
+
+it('names a folder that cannot be written, and still installs the other whole', () => {
+  const from = skill(folder())
+  const home = folder()
+  writeFileSync(join(home, '.agents'), 'a file in the way')
+  const to = skillFolders(home)
+  expect(() => installSkills(from, to)).toThrow('.agents')
+  expect(skillState(from, to[0])).toBe('current')
+  expect(skillsState(from, to)).not.toBe('outdated') // what cannot be installed never locks the editor
+  expect(readFileSync(join(home, '.agents'), 'utf8')).toBe('a file in the way')
+})
+
+it('ends with one whole copy when a link makes both folders one', () => {
+  const from = skill(folder())
+  const home = folder()
+  mkdirSync(join(home, '.claude', 'skills'), { recursive: true })
+  mkdirSync(join(home, '.agents'))
+  symlinkSync(join(home, '.claude', 'skills'), join(home, '.agents', 'skills'), 'junction')
+  const to = skillFolders(home)
+  installSkills(from, to)
+  writeFileSync(join(to[1], 'SKILL.md'), 'old')
+  installSkills(from, to)
+  expect(skillsState(from, to)).toBe('current')
+  expect(readdirSync(join(home, '.claude', 'skills'))).toEqual(['nexclip'])
 })
 
 it('off Windows, adds the folders Homebrew and the Claude Code installer use, once each', () => {

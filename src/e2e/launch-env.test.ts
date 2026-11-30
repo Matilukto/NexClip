@@ -3,8 +3,8 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from 'vitest'
 
-// Since #89 a launch only gets past the Setup window with the env scripts/ready-env.mjs sets up (fake home, dummy
-// claude, NEXCLIP_HIDDEN). A launch that drops it waits on the Setup window and times out with no clear error (#96).
+// Since #89 a launch only gets past the Setup window with the env scripts/ready-env.mjs sets up (fake home,
+// NEXCLIP_HIDDEN). A launch that drops it waits on the Setup window and times out with no clear error (#96).
 const root = fileURLToPath(new URL('../../', import.meta.url))
 
 // Comments and strings become spaces (newlines kept), so a paren or a '...process.env' inside them counts for nothing.

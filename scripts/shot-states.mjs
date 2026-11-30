@@ -62,7 +62,7 @@ const shoot = async (page, name) => (await page.screenshot({ path: join(out, `${
 // Mid-animation is not a state: wait until the element's transitions (and its children's) have run out.
 const settled = (page, selector) => page.locator(selector).evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})))) // a cancelled one rejects
 
-// The Setup window: an empty PATH and a home without the skill (setup-window.png: commands to copy, Install skill),
+// The Setup window: an empty PATH and a home without the skill (setup-window.png: a command to copy, the optional skill),
 // then PATH back and Install skill pressed (setup-window-pass.png).
 const bare = mkdtempSync(join(tmpdir(), 'nexclip-home-bare-'))
 const pathKey = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH' // Windows spells it Path
@@ -73,7 +73,7 @@ const gate = await electron.launch({
 try {
   const page = await gate.firstWindow()
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.locator('#setup li[data-check="skill"].no').waitFor({ timeout: 30_000 })
+  await page.locator('#setup li[data-check="ffmpeg"].no').waitFor({ timeout: 30_000 })
   await page.waitForTimeout(1000) // fonts settle
   await shoot(page, 'setup-window')
   await gate.evaluate((_e, path) => void (process.env.PATH = path), process.env.PATH)
@@ -84,14 +84,14 @@ try {
   await gate.close()
   rmSync(bare, { recursive: true, force: true })
 }
-// Only ready-env's dummy claude on PATH: ffmpeg missing, so Copy Prompt shows (setup-window-prompt.png), then its click
+// An empty PATH: ffmpeg missing, so Copy Prompt shows (setup-window-prompt.png), then its click
 // (setup-window-prompt-copied.png).
 // shortcut: off Windows main appends Homebrew's dirs to PATH, so a brew ffmpeg hides this state (and setup-window.png's
 // ffmpeg row); shoot it on Windows, or point those dirs elsewhere when a Mac shoots it.
 const claudeOnlyData = mkdtempSync(join(tmpdir(), 'nexclip-shot-'))
 const claudeOnly = await electron.launch({
   args: ['.', `--user-data-dir=${claudeOnlyData}`],
-  env: { ...process.env, NEXCLIP_PROJECT: '', [pathKey]: process.env.NEXCLIP_DUMMY_BIN },
+  env: { ...process.env, NEXCLIP_PROJECT: '', [pathKey]: '' },
 })
 try {
   const page = await claudeOnly.firstWindow()
