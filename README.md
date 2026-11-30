@@ -23,6 +23,54 @@ spot to fix, or get an MP4 out. NexClip supplies those parts:
 - **Yours to edit.** A Project is a plain folder: `project.json`, the Scene pages, your files and `notes.json`. Open it
   in any editor, put it in git, hand it to someone else.
 
+## Download and install
+
+**[Download the latest version](https://github.com/Matilukto/NexClip/releases/latest)**
+
+| Computer | File | Status |
+|---|---|---|
+| Windows 10 or 11 | `NexClip-Setup-<version>.exe` | Installed and used on Windows |
+| Mac with Apple silicon | `.dmg` | **Not tried on a real Mac.** It only passed an automatic start-up test. Intel Macs are not supported |
+
+**You also need:**
+
+- [ffmpeg](https://ffmpeg.org) 4.4 or newer, with ffprobe. Export uses it. Windows: `winget install Gyan.FFmpeg`. Mac:
+  `brew install ffmpeg`
+- Chrome or Edge, for your agent to check Scenes (Windows comes with Edge)
+- an AI coding agent that can work with files on your computer (see "Which agents work"), to make and change Scenes
+- Node 18 or newer, for your agent to mark Notes done
+
+**Install on Windows:** run the downloaded file and follow the steps. The installer is not code-signed, so Windows may
+show "Windows protected your PC". If you downloaded it from this page and choose to trust it, click **More info**, then
+**Run anyway**.
+
+**Install on a Mac:** open the `.dmg` and drag NexClip to Applications. The app is not verified by Apple, so macOS may
+block it. These steps have not been tried on a real Mac.
+
+**First start:** a Setup window lists anything missing. Install it, press **Re-check**, then press **Install skill**.
+
+**First video:**
+
+1. Make an empty folder. Put your brief (what the video is about) and any pictures, fonts or sound in it.
+2. In NexClip, click **Projects** and open that folder.
+3. Click **Connect Agent via Prompt** and paste the prompt into your agent.
+4. Answer its questions. The Scenes appear in NexClip as it saves them.
+
+**Updates:** on Windows, NexClip looks for a new version when it starts. Under **Settings > Updates**, download it, then
+restart to install. On a Mac it only tells you a new version is out; download and install it yourself.
+
+## Stay safe
+
+**A Scene is code, not just a picture.** Opening a Project, or asking your agent to check it, runs code on your computer.
+
+- **Open only Projects you made, or from people you trust.**
+- Give your agent briefs, files and links only from sources you trust.
+- Read a prompt before you paste it into your agent.
+
+Known limits of the current version: a Scene can send data over the internet and can change what the app shows or copies;
+the app grants browser permissions without asking; and the way the skill has an agent check Scenes in Chrome or Edge
+lets a Scene read files outside its Project folder.
+
 ## Which agents work
 
 NexClip is not tied to one agent and checks for none. An agent needs to:
@@ -39,6 +87,12 @@ An agent is **tested** only after a real run: it connects from the copied prompt
 | Claude Code | Tested on Windows, 2026-11-30: connected from the copied prompt, built a short video and fixed a Note |
 | Codex | May work. Not yet run |
 | Other agents with the access above | May work. Not yet run |
+
+## Arranging the window
+
+Drag the lines between the panels to make the Timeline taller or the side panels wider; the preview takes the rest. You
+can also focus a line and use the arrow keys. Double-click a line for its default size. Sizes are remembered on your
+computer. When sounds do not all fit, scroll the Timeline.
 
 ## Editing the cut
 
@@ -61,7 +115,8 @@ while it is open, NexClip takes that version and forgets the history rather than
 
 ## Run from source
 
-Windows 10 or 11, or a Mac with Apple silicon. Needs:
+For working on NexClip itself. To just use it, see "Download and install". Windows 10 or 11, or a Mac with Apple
+silicon. Needs:
 
 - Node 24, or 26 and newer (`npm ci` stops on any other: vitest skips Node 25)
 - ffmpeg 4.4 or newer on your PATH, with ffprobe (Export encodes with them)
@@ -120,4 +175,8 @@ for debugging.
 ## License
 
 MIT, see [LICENSE](LICENSE). NexClip started from MIT-licensed code; its copyright notice is kept there. The icons are
-from Lucide and the fonts are under the SIL Open Font License, each with its own notice.
+from Lucide and the fonts are under the SIL Open Font License, each with its own notice. LICENSE also lists the notices
+for bundled libraries. The software comes with no warranty.
+
+NexClip is an independent project. It is not affiliated with or endorsed by Anthropic (Claude Code), OpenAI (Codex),
+Google (Chrome), Microsoft (Edge, Windows), Apple (Mac) or the FFmpeg project. Their names belong to them.

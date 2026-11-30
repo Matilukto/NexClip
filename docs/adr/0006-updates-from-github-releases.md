@@ -1,7 +1,7 @@
 # 0006 Updates come from published GitHub Releases; the Mac only gets told
 
-**The Release is the update channel.** A `v*` tag drafts a Release with the three installers and their update feeds
-(`latest.yml`, `latest-mac.yml`, `latest-linux.yml`, written by electron-builder's `publish: github`). The owner
+**The Release is the update channel.** A `v*` tag drafts a Release with the Windows and Mac installers and their update feeds
+(`latest.yml`, `latest-mac.yml`, written by electron-builder's `publish: github`; no Linux installer is built). The owner
 publishes the draft by hand. `electron-updater` in the app reads the latest published Release of `Matilukto/NexClip`
 without a token, so it sees nothing while the repo is private or the Release is still a draft. No token ships in the
 app: anyone could read it out of the install folder.

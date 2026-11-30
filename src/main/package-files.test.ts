@@ -17,3 +17,12 @@ test('every repo path main reads ships in the installer, outside an asar', () =>
   expect(pkg.build.asar).toBe(false)
   for (const path of [...read, 'out']) expect(pkg.build.files, path).toContain(`${path}/**`)
 })
+
+// What the app is made of asks for its notice in every copy: our MIT licence with the code NexClip started from and the
+// icons' notices (LICENSE), and each bundled font's Open Font License.
+test('the licence and every font licence ship in the installer', () => {
+  const fonts = readdirSync('src/renderer/styles/fonts').filter((f) => /^OFL-.*\.txt$/.test(f))
+  expect(fonts).toHaveLength(3)
+  expect(pkg.build.files).toContain('LICENSE')
+  expect(pkg.build.files).toContain('src/renderer/styles/fonts/OFL-*.txt')
+})
