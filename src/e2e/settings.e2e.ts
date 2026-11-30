@@ -57,11 +57,34 @@ test('Settings opens as a modal panel: a section nav, a header naming the sectio
 
     // Setup: the tool checks.
     await section(page, 'Setup').click()
-    for (const label of ['H.264 hardware', 'H.264 software', 'ffmpeg 4.4+', 'ffprobe', 'Claude Code', 'NexClip skill', 'Chrome or Edge'])
+    for (const label of ['H.264 hardware', 'H.264 software', 'ffmpeg 4.4+', 'ffprobe', 'Chrome or Edge'])
       await expect(panel(page).locator('#encoder > span', { hasText: label })).toHaveText(new RegExp(`^${label.replace(/[.+]/g, '\\$&')} (yes|no)$`))
     // The Setup window let the editor open, so its checks all passed (scripts/ready-env.mjs).
-    for (const label of ['Claude Code', 'NexClip skill', 'Chrome or Edge'])
-      await expect(panel(page).locator('#encoder > span', { hasText: label })).toHaveText(`${label} yes`)
+    await expect(panel(page).locator('#encoder > span', { hasText: 'Chrome or Edge' })).toHaveText('Chrome or Edge yes')
+    await expect(panel(page).locator('#encoder')).not.toContainText('Claude') // no agent is checked
+    // The skill has its own row, which says what is installed: the editor is open, so both copies are.
+    await expect(panel(page).locator('#settings-skill-text')).toContainText('Installed in')
+    await expect(panel(page).locator('#settings-skill')).toBeHidden()
+    // Installed reads as the tool rows above it do.
+    const yes = panel(page).locator('#settings-skill-yes')
+    await expect(yes).toBeVisible()
+    await expect(yes).toHaveText('yes')
+    const look = (el: ReturnType<typeof panel>) => el.evaluate((b) => { const css = getComputedStyle(b); return [css.fontFamily, css.fontSize, css.textTransform, css.color, Math.round(b.getBoundingClientRect().right)] })
+    expect(await look(yes)).toEqual(await look(panel(page).locator('#encoder b').last()))
+    // A copy removed while NexClip runs brings the button back, on one line.
+    rmSync(join(process.env.HOME!, '.agents'), { recursive: true, force: true })
+    await panel(page).getByRole('button', { name: 'Close' }).click()
+    await settingsButton(page).click()
+    await expect(panel(page).getByRole('button', { name: 'Install skill' })).toBeVisible()
+    await expect(yes).toBeHidden()
+    const lines = () => panel(page).locator('#settings-skill').evaluate((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size
+    })
+    expect(await lines()).toBe(1) // the label never wraps beside the long line under the name
+    await panel(page).getByRole('button', { name: 'Install skill' }).click() // put back for the tests after this one
+    await expect(panel(page).locator('#settings-skill')).toBeHidden()
     // The same fact the app finds: ffmpeg on the PATH it inherits from this process.
     const ffmpeg = (() => {
       try {
@@ -143,7 +166,7 @@ test('idle minutes change the pill live and survive a restart', async () => {
     const dir = project(root, 'Alpha')
     const userData = join(root, 'user')
     let { app, page } = await launch({ project: dir, userData })
-    const pill = page.locator('#claude-status')
+    const pill = page.locator('#agent-status')
     await expect(pill).toHaveAttribute('data-s', 'idle')
     await page.clock.install()
     await settingsButton(page).click()
@@ -186,13 +209,13 @@ test('idle minutes change the pill live and survive a restart', async () => {
     await app.close()
 
     ;({ app, page } = await launch({ project: dir, userData }))
-    await expect(page.locator('#claude-status')).toHaveAttribute('data-s', 'idle')
+    await expect(page.locator('#agent-status')).toHaveAttribute('data-s', 'idle')
     await page.clock.install()
     await settingsButton(page).click()
     await expect(page.getByLabel('Idle minutes')).toHaveValue('2')
-    await expect(page.locator('#claude-status')).toHaveAttribute('data-s', 'active') // the click
+    await expect(page.locator('#agent-status')).toHaveAttribute('data-s', 'active') // the click
     await page.clock.fastForward(121_000)
-    await expect(page.locator('#claude-status')).toHaveAttribute('data-s', 'idle')
+    await expect(page.locator('#agent-status')).toHaveAttribute('data-s', 'idle')
     await app.close()
   } finally {
     cleanUp(root)

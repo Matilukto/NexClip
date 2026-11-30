@@ -3,11 +3,15 @@ import type { Checks, Media } from '../main/setup-checks'
 import type { UpdateStatus } from '../main/update-status'
 import type { Audio, Timeline } from './viewer/project'
 
+/** Full paths to the instructions that come with the app. */
+export type Instructions = { build: string; fix: string }
+
 /** What main offers the app page (src/preload/index.ts). */
 export type Bridge = {
   project: {
-    /** session: the Session file's absolute path (ADR 0005). opened: which open of a Project this is (a reload keeps it). */
-    state(): Promise<{ current: string | null; recent: string[]; session: string; opened: number }>
+    /** session: the Session file's absolute path (ADR 0005). instructions: the app's own SKILL.md and fix-notes.md
+     *  (ADR 0009). opened: which open of a Project this is (a reload keeps it). */
+    state(): Promise<{ current: string | null; recent: string[]; session: string; instructions: Instructions; opened: number }>
     choose(): Promise<string | undefined>
     /** A drop on the window: one folder opens as a Project, files are copied into the open one. Resolves to a message. */
     drop(files: File[], mayOpen: boolean): Promise<string | undefined>
@@ -37,7 +41,7 @@ export type Bridge = {
   media(): Promise<Media>
   /** The checks again, after re-reading PATH from the registry on Windows (an install since launch). */
   recheckTools(): Promise<Checks>
-  /** Copies the repo's skill over the installed one (main fixes both paths), then checks again. */
+  /** Installs or updates the skill in both folders (main fixes the paths; an update asks first), then checks again. */
   installSkill(): Promise<Checks>
   /** settings.json in app data. Each setter resolves to the value saved; main refuses idle minutes but 1 to 120 and a
    *  theme but dark, light, glass or system. setTheme also repaints the page (the preload keeps data-theme on <html>). */

@@ -56,7 +56,7 @@ const bridge = {
   media: (): Promise<Media> => ipcRenderer.invoke('tools:media'),
   // Re-reads PATH from the registry first (Windows), so a tool installed since launch is found.
   recheckTools: (): Promise<Checks> => ipcRenderer.invoke('tools:recheck'),
-  // Copies the repo's skills/nexclip over ~/.claude/skills/nexclip. Main fixes both paths.
+  // Copies the repo's skills/nexclip into the installed skill folders. Main fixes every path.
   installSkill: (): Promise<Checks> => ipcRenderer.invoke('tools:install-skill'),
   settings: {
     get: (): Promise<Settings> => ipcRenderer.invoke('settings:get'),

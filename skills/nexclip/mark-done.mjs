@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Sets done on the Notes Claude fixed and checked: node mark-done.mjs <project folder> <n> [<n> ...]
+// Sets done on the Notes the agent fixed and checked: node mark-done.mjs <project folder> <n> [<n> ...]
 // Changes nothing but `done`, keeps `next`, and writes notes.json the way NexClip does: a temp file, then a rename,
 // so NexClip never reads half a file. A Note the user deleted meanwhile is skipped, never brought back.
-// `updated` stays the user's: NexClip's merge keeps its own copy of every field but Claude's done (ADR 0003).
+// `updated` stays the user's: NexClip's merge keeps its own copy of every field but the agent's done (ADR 0003).
 // A span's `range` and `scenes` stay as drawn too: where it is today is computed from `scene` + `sceneTime` on read.
 // shortcut: a NexClip save landing between this read and the rename is overwritten (a few ms, like the app's own
 // window in ADR 0003); upgrade to a lock file if users report a lost edit.

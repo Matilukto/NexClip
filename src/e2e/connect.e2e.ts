@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { launch } from './launch'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 
 // Best effort: Electron's helper processes can hold the profile or a watched folder a moment past close on Windows.
 const cleanUp = (root: string) => {
@@ -40,13 +40,16 @@ test('opening a Project writes the Session file; Connect Claude copies the Conne
     const clipboard = () => app.evaluate(({ clipboard }) => clipboard.readText())
     await app.evaluate(({ clipboard }) => clipboard.writeText(''))
     await expect(page.locator('#toast')).toBeHidden()
-    await page.getByRole('button', { name: 'Connect Claude via Prompt' }).click()
+    await page.getByRole('button', { name: 'Connect Agent via Prompt' }).click()
     await expect(page.locator('#toast')).toBeVisible()
     await expect(page.getByRole('status').filter({ has: page.locator('#toast') })).toContainText('Prompt copied') // announced
     const prompt = await clipboard()
     expect(prompt).toContain(`Project folder (open in NexClip now): ${empty}\n`)
     expect(prompt).toContain(`read ${join(realpathSync(userData), 'session.json')} and confirm`)
     expect(prompt).toContain('30 or 60 fps')
+    // The instructions it names are a real file: the app's own.
+    const named = /^Instructions file: (.+)$/m.exec(prompt)![1]
+    expect([basename(named), existsSync(named)]).toEqual(['SKILL.md', true])
     await expect(page.locator('#toast')).toBeHidden() // it goes by itself
 
     // Another Project: the Session file follows, and the prompt no longer asks the Set-up questions.
@@ -57,14 +60,14 @@ test('opening a Project writes the Session file; Connect Claude copies the Conne
     await page.locator('#open-folder').click()
     await expect.poll(() => readSession(userData)).toEqual({ version: 1, project: built })
     await expect(page.locator('#export')).toBeEnabled()
-    await page.getByRole('button', { name: 'Connect Claude via Prompt' }).click()
+    await page.getByRole('button', { name: 'Connect Agent via Prompt' }).click()
     await expect.poll(clipboard).toContain(`Project folder (open in NexClip now): ${built}\n`)
     expect(await clipboard()).toContain('project.json is set.')
 
     // A broken project.json: the prompt asks Claude to fix it first.
     writeFileSync(join(built, 'project.json'), '{ not json')
     await expect(page.locator('.error')).toContainText('project.json is not valid JSON')
-    await page.getByRole('button', { name: 'Connect Claude via Prompt' }).click()
+    await page.getByRole('button', { name: 'Connect Agent via Prompt' }).click()
     await expect.poll(clipboard).toContain('project.json has an error')
 
     await app.close()

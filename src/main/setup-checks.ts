@@ -10,7 +10,7 @@ export type Checks = {
   ffmpeg: boolean
   ffmpegVersion: string | null
   ffprobe: boolean
-  claude: boolean
+  /** NexClip's skill across both folders (skillsState). Required: both must hold the app's own copy. */
   skill: 'current' | 'missing' | 'outdated'
   browser: boolean
 }
@@ -82,7 +82,7 @@ export function skillState(from: string, to: string): Checks['skill'] {
 
 /**
  * NexClip owns the installed folder: it is replaced whole, so nothing of an old copy stays to break the hash. The new
- * copy is made beside ~/.claude/skills (never in it, where Claude Code would load it), then swapped in, so a failed copy
+ * copy is made beside the skills folder (never in it, where an agent would load it), then swapped in, so a failed copy
  * leaves the old one as it was.
  */
 export function installSkill(from: string, to: string) {
@@ -105,6 +105,38 @@ export function installSkill(from: string, to: string) {
   }
 }
 
+/**
+ * Where the one skill goes under the user's home. No folder is read by every agent: .claude is Claude Code's, .agents
+ * the one Codex documents and others may share (ADR 0009).
+ */
+export const skillFolders = (home: string) => ['.claude', '.agents'].map((dir) => join(home, dir, 'skills', 'nexclip'))
+
+/** One state for all the folders: any copy that differs is outdated; else any folder without one is missing. */
+export function skillsState(from: string, folders: string[]): Checks['skill'] {
+  const states = folders.map((to) => skillState(from, to))
+  return states.includes('outdated') ? 'outdated' : states.includes('missing') ? 'missing' : 'current'
+}
+
+/** The folders holding a copy that differs: what an update replaces. */
+export const outdatedFolders = (from: string, folders: string[]) => folders.filter((to) => skillState(from, to) === 'outdated')
+
+/**
+ * Installs into every folder that is not current, each on its own, so one that cannot be written never stops another;
+ * then throws naming those that failed. A folder already current is left alone (also when a link makes two of them one).
+ */
+export function installSkills(from: string, folders: string[]) {
+  const failed: string[] = []
+  for (const to of folders) {
+    if (skillState(from, to) === 'current') continue
+    try {
+      installSkill(from, to)
+    } catch (e) {
+      failed.push(`${to} (${e instanceof Error ? e.message : e})`)
+    }
+  }
+  if (failed.length) throw new Error(`Could not install the skill in ${failed.join(', ')}`)
+}
+
 const BROWSERS_WIN = ['Microsoft\\Edge\\Application\\msedge.exe', 'Google\\Chrome\\Application\\chrome.exe']
 const BROWSERS_MAC = ['Google Chrome', 'Microsoft Edge', 'Chromium']
 // Flatpak puts its launchers (named by app id) on PATH too, in /var/lib/flatpak/exports/bin.
@@ -121,7 +153,7 @@ export function findBrowser(env: Env = process.env) {
 }
 
 /** Every check passed: the Setup window lets the user in. */
-export const allPass = (c: Checks) => c.ffmpeg && c.ffprobe && c.claude && c.skill === 'current' && c.browser
+export const allPass = (c: Checks) => c.ffmpeg && c.ffprobe && c.skill === 'current' && c.browser
 
 // No shell, the same way Export spawns ffmpeg, so a found ffmpeg is one Export can run (an ffmpeg.cmd would not be).
 // 30 s: a first run after boot can wait on the virus scanner, and a timeout would lock the editor as "not on PATH".
@@ -137,11 +169,10 @@ export async function mediaChecks(): Promise<Media> {
   return { ffmpeg: !!version && ffmpegNewEnough(version), ffmpegVersion: version, ffprobe: ffprobeOut !== null }
 }
 
-export async function runChecks(skillFrom: string, skillTo: string): Promise<Checks> {
+export async function runChecks(skillFrom: string, folders: string[]): Promise<Checks> {
   return {
     ...(await mediaChecks()),
-    claude: !!findOnPath('claude'),
-    skill: skillState(skillFrom, skillTo),
+    skill: skillsState(skillFrom, folders),
     browser: findBrowser(),
   }
 }
@@ -160,7 +191,7 @@ export function mergePath(path: string, regOutputs: string[], env: Env) {
 
 /**
  * Mac apps started from Finder or the Dock, and many Linux launchers, get only /usr/bin:/bin. So off Windows PATH
- * also gets the folders Homebrew (ffmpeg) and the Claude Code native installer put their programs in.
+ * also gets the folders Homebrew (ffmpeg) and per-user installers (~/.local/bin) put their programs in.
  */
 export function withInstallDirs(path: string, home: string) {
   const dirs = path.split(':').filter(Boolean)

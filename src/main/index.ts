@@ -14,7 +14,7 @@ import { copyIn, listFiles, readDrop, writeTimeline } from './project-files'
 import { writeSession } from './session-file'
 import { handleUpdates } from './updates'
 import { ground, readSettings, withIdleMinutes, withTheme, writeSettings, type Settings } from './settings'
-import { allPass, installSkill, mediaChecks, refreshPath, runChecks, skillState, withInstallDirs, type Checks } from './setup-checks'
+import { allPass, installSkills, mediaChecks, outdatedFolders, refreshPath, runChecks, skillFolders, type Checks, withInstallDirs } from './setup-checks'
 
 if (process.platform !== 'win32') process.env.PATH = withInstallDirs(process.env.PATH ?? '', homedir())
 
@@ -106,15 +106,15 @@ function serve(req: Request) {
   }, failed)
 }
 
-// The Setup window's skill check (#89): the repo's copy against Claude Code's, both fixed here, never from the page.
+// The skill check (#89): the repo's copy against the installed ones, all paths fixed here, never from the page.
 // out/main/ -> repo root: the installer keeps that layout, unpacked (package-files.test.ts), like the icon.
 const SKILL_FROM = join(__dirname, '../../skills/nexclip')
-const skillTo = () => join(homedir(), '.claude', 'skills', 'nexclip') // per call: USERPROFILE / HOME decide it
+const installedSkills = () => skillFolders(homedir()) // per call: USERPROFILE / HOME decide it
 // Until every check passes no Project opens, here as well as in the page (the launch one waits in onPass).
 let passed = false
 let onPass = () => {} // runs once, on the first pass
 async function checks() {
-  const found = await runChecks(SKILL_FROM, skillTo())
+  const found = await runChecks(SKILL_FROM, installedSkills())
   if (!passed && allPass(found)) (passed = true), onPass() // once in, in: Export's own ffmpeg check never shuts Projects
   return found
 }
@@ -242,13 +242,16 @@ app.whenReady().then(() => {
   if (start) onPass = () => useProject(win, start)
   // Update replaces the folder whole and the user may have edited their copy, so main asks, whatever the page did.
   handle('tools:install-skill', async () => {
-    const ask: Electron.MessageBoxOptions = { type: 'question', buttons: ['Update', 'Cancel'], defaultId: 1, cancelId: 1, message: "Replace your ~/.claude/skills/nexclip with this NexClip's copy?", detail: 'Your changes to it are lost.' }
-    const state = skillState(SKILL_FROM, skillTo())
-    if (state === 'missing' || (state === 'outdated' && (await dialog.showMessageBox(win, ask)).response === 0)) installSkill(SKILL_FROM, skillTo())
+    const folders = installedSkills()
+    const old = outdatedFolders(SKILL_FROM, folders)
+    const ask = (): Electron.MessageBoxOptions => ({ type: 'question', buttons: ['Update', 'Cancel'], defaultId: 1, cancelId: 1, message: `Replace NexClip's skill in these folders with this NexClip's copy?\n\n${old.join('\n')}`, detail: 'Your changes to them are lost.' })
+    if (!old.length || (await dialog.showMessageBox(win, ask())).response === 0) installSkills(SKILL_FROM, folders)
     return checks()
   })
   win.on('closed', () => (stopWatch(), nativeTheme.off('updated', paintGround)))
-  handle('project:state', () => ({ current: projectDir, recent: readRecent(), session: sessionFile(), opened: opens }))
+  // instructions: the app's own, which the copied prompts name.
+  const instructions = { build: join(SKILL_FROM, 'SKILL.md'), fix: join(SKILL_FROM, 'fix-notes.md') }
+  handle('project:state', () => ({ current: projectDir, recent: readRecent(), session: sessionFile(), instructions, opened: opens }))
   // A drop on the window: one folder opens as a Project (unless an Export runs), files are copied into the open one. The
   // paths come from the preload, which takes them from a real OS drop only (ADR 0004).
   handle('project:drop', (_e, paths: unknown, mayOpen: unknown) => {

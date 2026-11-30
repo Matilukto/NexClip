@@ -544,7 +544,8 @@ test('Copy Prompt copies the fix prompt for the open Notes only, counts them liv
   await expect(page.getByRole('status').filter({ has: page.locator('#toast') })).toContainText('Prompt copied')
   await expect(status).toHaveText('')
   const prompt = await clipboard()
-  expect(prompt).toContain('follow fix-notes.md')
+  const named = /^Instructions file: (.+)$/m.exec(prompt)![1]
+  expect([named.endsWith('fix-notes.md'), existsSync(named)]).toEqual([true, true]) // the app's own copy
   expect(prompt).toContain(`Project folder (open in NexClip now): ${dir}\n`)
   expect(prompt).toContain(`read ${join(realpathSync(userData), 'session.json')} and confirm`)
   expect(prompt).toContain('Fix these open Notes in notes.json: 2, 3.') // not done Note 1

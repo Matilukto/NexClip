@@ -34,7 +34,7 @@ body {
 }
 /* Glass (tokens.css): the wash in place of grain, and every floating surface frosts what is under it. */
 :root[data-theme='glass'] body { background: var(--wash), var(--bg); background-blend-mode: normal; }
-:root[data-theme='glass'] :is(.window, #settings, #claude-status, .pop, .toast) { backdrop-filter: var(--glass); box-shadow: inset 0 1px 0 var(--edge), var(--shadow); }
+:root[data-theme='glass'] :is(.window, #settings, #agent-status, .pop, .toast) { backdrop-filter: var(--glass); box-shadow: inset 0 1px 0 var(--edge), var(--shadow); }
 :root[data-theme='glass'] #settings-panel { background: var(--panel-2); backdrop-filter: var(--glass); }
 
 .eyebrow {
@@ -53,29 +53,29 @@ header #export-status { margin-left: auto; color: var(--muted); }
 header > :not(#export-status, #project) { flex-shrink: 0; white-space: nowrap; } /* a long status wraps, the controls never do */
 /* The header is the window's title bar (frameless window): it drags the window, its controls do not. */
 header { -webkit-app-region: drag; user-select: none; }
-header :is(button, select, details, #export-status, #claude-status) { -webkit-app-region: no-drag; }
+header :is(button, select, details, #export-status, #agent-status) { -webkit-app-region: no-drag; }
 header #export-status { user-select: text; } /* an Export error can be copied into an issue */
 /* A drag region is OS caption area, so while files are dragged over the window the header takes drops instead. */
 body:has(.files.dropping) header { -webkit-app-region: no-drag; }
-/* Claude status (#55): "Claude", then the state dimmed; the dot is red not connected, green active, amber idle. */
-#claude-status { align-self: center; display: inline-flex; align-items: center; gap: var(--control-gap); height: var(--control-h); padding: 0 var(--control-pad-x); border: 1.5px solid transparent; border-radius: 999px; background: none; color: var(--text); font: 500 12px/var(--lead-label) var(--sans); white-space: nowrap; }
+/* Agent status (#55): "Agent", then the state dimmed; the dot is red not connected, green active, amber idle. */
+#agent-status { align-self: center; display: inline-flex; align-items: center; gap: var(--control-gap); height: var(--control-h); padding: 0 var(--control-pad-x); border: 1.5px solid transparent; border-radius: 999px; background: none; color: var(--text); font: 500 12px/var(--lead-label) var(--sans); white-space: nowrap; }
 /* A change cross-fades in place (#80): the three labels are stacked faces (the pill is as wide as the longest, so the dot
    and label never move) and the green (::after) or amber (::before) dot fades over the red one. The live text is only for screen readers and the title. */
-#claude-status i { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
-#claude-status i::before, #claude-status i::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--warn); opacity: 0; }
-#claude-status i::after { background: var(--ok); }
-#claude-status .faces { display: grid; }
-#claude-status [data-face] { grid-area: 1 / 1; opacity: 0; } /* opacity, not display: a hidden face must keep the pill as wide as the longest */
-#claude-status :is([data-face], .name)::after { content: attr(data-label); } /* drawn, not text: the pill reads as its one live label */
-#claude-status [data-face] { color: var(--dim); }
-#claude-status i::before, #claude-status i::after, #claude-status [data-face] { transition: opacity var(--dur-s) var(--ease-out); }
-#claude-status[data-s='none'] [data-face='none'], #claude-status[data-s='active'] [data-face='active'], #claude-status[data-s='active'] i::after,
-#claude-status[data-s='idle'] [data-face='idle'], #claude-status[data-s='idle'] i::before { opacity: 1; }
-#claude-status-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#agent-status i { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
+#agent-status i::before, #agent-status i::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--warn); opacity: 0; }
+#agent-status i::after { background: var(--ok); }
+#agent-status .faces { display: grid; }
+#agent-status [data-face] { grid-area: 1 / 1; opacity: 0; } /* opacity, not display: a hidden face must keep the pill as wide as the longest */
+#agent-status :is([data-face], .name)::after { content: attr(data-label); } /* drawn, not text: the pill reads as its one live label */
+#agent-status [data-face] { color: var(--dim); }
+#agent-status i::before, #agent-status i::after, #agent-status [data-face] { transition: opacity var(--dur-s) var(--ease-out); }
+#agent-status[data-s='none'] [data-face='none'], #agent-status[data-s='active'] [data-face='active'], #agent-status[data-s='active'] i::after,
+#agent-status[data-s='idle'] [data-face='idle'], #agent-status[data-s='idle'] i::before { opacity: 1; }
+#agent-status-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* A small window: only the dot, so the header never scrolls. */
 @media (max-width: 1180px) {
-  #claude-status { width: var(--control-h); padding: 0; justify-content: center; }
-  #claude-status :is(.faces, .name) { display: none; }
+  #agent-status { width: var(--control-h); padding: 0; justify-content: center; }
+  #agent-status :is(.faces, .name) { display: none; }
 }
 .win-buttons { align-self: center; display: flex; gap: 2px; } /* they end on the panels' right edge; caption buttons sit nearly touching, like the OS's own */
 .win-buttons button { width: calc(var(--control-h-icon) + 8px); /* caption buttons run wider than tall */ height: var(--control-h-icon); display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
@@ -215,11 +215,13 @@ main { min-height: 0; display: grid; position: relative; overflow: clip; grid-te
 .settings-body .card > * + *, #encoder > span + span { border-top: 1.5px solid var(--frame); }
 .settings-body .row > div:first-child { display: grid; gap: 3px; font-size: 14px; font-weight: 500; line-height: var(--lead-label); }
 .settings-body .row p { margin: 0; color: var(--dim); font-size: 12px; font-weight: 400; line-height: var(--lead-dense); }
+#settings-skill { flex: none; white-space: nowrap; }
+#settings-skill-yes { flex: none; margin-right: 0; }
 #encoder { margin: 0; font-size: 14px; font-weight: 500; line-height: var(--lead-label); }
 #encoder > span { padding-block: 10px; }
-#encoder b { display: inline-flex; align-items: center; gap: var(--control-gap); color: var(--muted); font: 500 var(--control-font)/var(--lead-label) var(--mono); text-transform: uppercase; letter-spacing: var(--track-caps); }
+#encoder b, #settings-skill-yes { display: inline-flex; align-items: center; gap: var(--control-gap); color: var(--muted); font: 500 var(--control-font)/var(--lead-label) var(--mono); text-transform: uppercase; letter-spacing: var(--track-caps); }
 #encoder .no { color: var(--accent); }
-#encoder .ico, #file-list .kind-icon, #setup-list .state .ico, :is(.notes .acts, #setup-list) button .ico, #setup-prompt .ico { width: var(--control-icon-small); height: var(--control-icon-small); }
+#encoder .ico, #settings-skill-yes .ico, #file-list .kind-icon, #setup-list .state .ico, :is(.notes .acts, #setup-list) button .ico, #setup-prompt .ico { width: var(--control-icon-small); height: var(--control-icon-small); }
 #settings-recent { display: grid; justify-items: end; margin: -2px -8px; }
 #settings-recent button { text-align: right; }
 #settings-recent > span { padding: 0 var(--control-pad-x-small); color: var(--dim); font-size: 13px; line-height: var(--lead-dense); }

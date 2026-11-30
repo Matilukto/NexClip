@@ -9,15 +9,27 @@ A NexClip Project is a folder: `project.json` plus one HTML page per Scene. NexC
 
 The folder holding the brief becomes the Project folder.
 
-To fix Notes in a Project (the folder has a `notes.json`, or the user says "fix the Notes" or "fix Note 3"), follow [fix-notes.md](fix-notes.md) in this skill's folder instead of the steps below.
+## What you need
+
+You are the AI agent doing this work; "you" below means you. "The user" is the person using NexClip.
+
+- Read and edit files on the user's computer. Without that, stop and tell the user NexClip needs an agent that can.
+- Run commands, for the checks (the still check and the final check below). `mark-done.mjs`, which marks Notes done, needs Node 18 or later.
+- Look at image files, for the still checks.
+
+If you cannot do one of the last two, still do the rest, and say which check you skipped and why. Never report a check you did not run, or a picture you did not look at, as passed.
+
+Files named here without a full path are in the folder that holds this file: find them from the folder that holds this file, not from the Project folder. The tools named here (Chrome, Playwright, ffmpeg) are one way to do a step. Another tool is fine when it gives the same result.
+
+To fix Notes in a Project (the folder has a `notes.json`, or the user says "fix the Notes" or "fix Note 3"), follow [fix-notes.md](fix-notes.md), in the folder that holds this file, instead of the steps below.
 
 ## Connect
 
-Do this first, before any job here or in fix-notes.md, when the user's prompt names the Session file (NexClip's "Connect Claude via Prompt" button copies such a prompt).
+Do this first, before any job here or in fix-notes.md, when the user's prompt names the Session file (NexClip's "Connect Agent via Prompt" button copies such a prompt).
 
 1. **Check the Session file.** Read it: `session.json` in NexClip's app data folder (`%APPDATA%\nexclip\session.json` on Windows), the path the prompt names. It is `{ "version": 1, "project": "<absolute folder path>" }`, the Project NexClip has open now. Compare `project` with the Project folder you are about to work in, as full paths (on Windows ignore letter case and `\` versus `/`). When they differ, stop: tell the user NexClip has another Project open (name it) and ask which folder to work in. When the file is missing, NexClip is closed (it removes the file on quit) or could not write it: stop and ask the user to open the Project folder in NexClip. Write nothing until they answer. Done when `project` is the Project folder.
 
-2. **Handshake.** Write `.nexclip/claude.json` in the Project folder: `{ "version": 1, "connected": "<now, ISO 8601>" }`. Create the `.nexclip` folder when it is missing. NexClip then shows Claude as connected. Done when the file is written.
+2. **Handshake.** Write `.nexclip/agent.json` in the Project folder: `{ "version": 1, "connected": "<now, ISO 8601>" }`. Create the `.nexclip` folder when it is missing. NexClip then shows the agent as connected. Done when the file is written.
 
 Then, with no `project.json` in the folder, go on with the steps below. With one, the video exists, and the user may have cut it in NexClip (see "Pieces and the user's edits"): ask the user what to change, follow fix-notes.md for Notes, and for anything else edit the Scenes and `project.json` as the steps below describe, ending with the still check (step 6) and the final check (step 7).
 
@@ -40,15 +52,15 @@ Then, with no `project.json` in the folder, go on with the steps below. With one
 
 3. **Scene plan.** Split the video into Scenes, each with a length in seconds and one line of what happens. Most Scenes run 2 to 6 seconds. Sum the lengths to the duration the brief asks for. Done when the list covers the whole brief, in order.
 
-4. **project.json.** Write it in the Project folder (shape below).
+4. **project.json.** Write it in the Project folder (shape below). Done when the file is there, valid JSON, and lists every Scene of the plan in order.
 
-5. **Scenes.** For each Scene in the plan, copy `starter-2d.html` from this skill's folder to the Project folder under the Scene's file name (`scene-1.html`, `scene-2.html`, ...), set the canvas `width` and `height` to the Design size, set `window.TOTAL` to its length, and replace the drawing in `renderAt` with what the plan says happens. Keep the starter's `?t=` and `?scale=` handling. Done when every Scene in `project.json` exists as a file.
+5. **Scenes.** For each Scene in the plan, copy `starter-2d.html` from the folder that holds this file to the Project folder under the Scene's file name (`scene-1.html`, `scene-2.html`, ...), set the canvas `width` and `height` to the Design size, set `window.TOTAL` to its length, and replace the drawing in `renderAt` with what the plan says happens. Keep the starter's `?t=` and `?scale=` handling. Done when every Scene in `project.json` exists as a file.
 
 6. **Still check.** Check every Scene yourself before handing over (method below). Fix what is wrong and check again. Done when you have looked at a still at the start (`t=0`), the middle and the last Frame (`t = TOTAL - 1/fps`; Export never draws `t = TOTAL`) of every Scene, plus one at each beat you animated, and each one shows the Scene as planned: nothing clipped or off-canvas, text readable, nothing blank except a fade you planned, and with the safe zone on, every text, logo and face inside it. A still that is all background where the plan shows something means the drawing or `window.ready` failed; the starter writes a failed `ready` on the page.
 
 7. **Final check, one Scene at a time.** After your last edit to any file, a shared script or stylesheet included, run the final check (method below) on every Scene. Fix what fails and check that Scene again. Done when every Scene passes.
 
-8. **Hand over.** Tell the user the Project folder path, the Scene plan with lengths, every Scene with its final check result, and to open the folder in NexClip (the "Open folder" button, or drop the folder on the window).
+8. **Hand over.** Tell the user the Project folder path, the Scene plan with lengths, every Scene with its final check result, and to open the folder in NexClip (the "Open folder" button, or drop the folder on the window). Name any check you skipped and why. Done when the user has all of that.
 
 ## project.json
 
@@ -135,14 +147,14 @@ chrome --headless --disable-gpu --hide-scrollbars --allow-file-access-from-files
 
 ## Final check
 
-A still hides JavaScript errors: a Scene that throws draws a blank canvas, and a headless `--screenshot` prints no message. NexClip shows the same Scene as SCENE ERROR. So load each Scene page by itself and watch for errors, with Playwright:
+A still hides JavaScript errors: a Scene that throws draws a blank canvas, and a headless `--screenshot` prints no message. NexClip shows the same Scene as SCENE ERROR. So load each Scene page by itself and watch for errors. A Scene passes only when all of this holds: the page loads with no page error and no console error; `window.ready` resolves within 15 seconds; `window.renderAt` is a function that runs at the start, the middle and the last Frame without throwing; `#c` is a canvas of the Design size; and `window.TOTAL` is a length in seconds. The Playwright function below checks all of it. With another tool, check the same things:
 
 ```js
 // browser = await chromium.launch({ channel: 'chrome', args: ['--allow-file-access-from-files'] }); 'msedge' without Chrome
 async function finalCheck(browser, url, project, out) {
   const page = await browser.newPage()
   const errors = []
-  // STAND_IN: nc-video-stand-in.js in this skill's folder. NexClip's /nc-video.js is not there, so its load error is expected.
+  // STAND_IN: the full path of nc-video-stand-in.js, beside this file. NexClip's /nc-video.js is not there, so its load error is expected.
   await page.addInitScript({ path: STAND_IN })
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => m.type() === 'error' && !m.location().url.endsWith('/nc-video.js') && errors.push(m.text()))

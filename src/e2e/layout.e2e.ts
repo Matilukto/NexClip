@@ -3,7 +3,7 @@ import { launch } from './launch'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { HANDSHAKE } from '../renderer/claude/status'
+import { HANDSHAKES } from '../renderer/agent/status'
 
 // The editor grid (docs/design/look.md, Layout, #66): left column header to bottom, Timeline
 // right of it, the viewer window filling the middle column with the picture centred in it.
@@ -86,15 +86,15 @@ for (const connected of [false, true]) {
   test(`smallest window, Claude ${connected ? 'connected' : 'not connected'}: no header, title-bar or panel-foot control overflows, wraps or leaves the window`, async () => {
     const dir = project(108, 192)
     if (connected) {
-      mkdirSync(dirname(join(dir, HANDSHAKE)), { recursive: true })
-      writeFileSync(join(dir, HANDSHAKE), JSON.stringify({ version: 1, connected: new Date().toISOString() }))
+      mkdirSync(dirname(join(dir, HANDSHAKES[0])), { recursive: true })
+      writeFileSync(join(dir, HANDSHAKES[0]), JSON.stringify({ version: 1, connected: new Date().toISOString() }))
     }
     const { app, page } = await launch({ project: dir })
     try {
       // Asks for 1x1 and gets the window's minimum size: the narrowest a user can make it, not only its page.
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1, 1))
       await expect.poll(() => page.evaluate(() => innerWidth <= 1000 && innerHeight <= 700)).toBe(true)
-      await expect(page.locator('#connect')).toBeVisible() // the Claude check has reported: the widest header and title bar
+      await expect(page.locator('#connect')).toBeVisible() // the agent status check has reported: the widest header and title bar
       const bars = ['header', '#files .titlebar', '.scenes .titlebar', '.settings', '#view .titlebar', '.notes .titlebar', '#notes-foot', '#timeline .titlebar']
       await expect(async () => {
         const bad = await page.evaluate((bars) => {

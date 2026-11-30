@@ -1,5 +1,5 @@
 // For the still and final checks only, in a plain browser where NexClip's /nc-video.js does not load:
-// await page.addInitScript({ path: '<this skill folder>/nc-video-stand-in.js' })
+// await page.addInitScript({ path: '<the folder that holds this file>/nc-video-stand-in.js' })
 // Same shape as ncVideo in NexClip, built on <video> seeking. Good for a still; NexClip's own decoder draws the Export.
 window.ncVideo = (src) => {
   const v = Object.assign(document.createElement('video'), { muted: true, preload: 'auto', src })
