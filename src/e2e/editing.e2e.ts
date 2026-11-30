@@ -231,3 +231,116 @@ test('a narrow Timeline shows the edit buttons as icons; their tooltips say the 
     await expect(button(page, 'cut')).toHaveAccessibleName('Cut')
   })
 })
+
+// Drags with the mouse from (x, y), dx px sideways.
+async function dragBy(page: Page, x: number, y: number, dx: number) {
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + dx, y, { steps: 8 })
+  await page.mouse.up()
+}
+const pixelsPerSecond = async (page: Page, duration: number) => (await boxOf(page.locator('#tl-track'))).width / duration
+// Drags a block by its left edge, middle or right edge.
+async function dragBlock(page: Page, block: ReturnType<typeof strips>, at: 'left' | 'middle' | 'right', dx: number) {
+  const b = await boxOf(block)
+  await dragBy(page, at === 'left' ? b.x + 3 : at === 'right' ? b.x + b.width - 3 : b.x + b.width / 2, b.y + b.height / 2, dx)
+}
+
+test('drag a Scene piece to a new place; drag its right edge to trim and to restore; each drag is one undo step', async () => {
+  await withApp(async (page, dir) => {
+    await cutInThree(page, dir)
+    const three = scenes(dir)
+    const pps = await pixelsPerSecond(page, 3)
+    await dragBlock(page, strips(page).nth(1), 'middle', -1.2 * pps)
+    await expect.poll(() => scenes(dir)).toEqual([three[1], three[0], three[2]])
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => scenes(dir)).toEqual(three)
+
+    await page.keyboard.press('ControlOrMeta+z')
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => scenes(dir)).toEqual(['a.html'])
+    await expect(strips(page)).toHaveCount(1)
+    await dragBlock(page, strips(page).first(), 'right', -pps)
+    const to = () => (scenes(dir)[0] as { to?: number }).to
+    await expect.poll(() => Math.abs((to() ?? 99) - 2)).toBeLessThanOrEqual(1 / 30 + 1e-6)
+    await expect.poll(() => page.locator('#scrub').getAttribute('max').then((max) => Math.abs(Number(max) - (to()! - 1 / 30)))).toBeLessThan(1e-6)
+    await dragBlock(page, strips(page).first(), 'right', 3 * (await pixelsPerSecond(page, to()!)))
+    await expect.poll(() => scenes(dir)).toEqual(['a.html']) // the end is the Scene's end again: no to
+    await page.keyboard.press('ControlOrMeta+z') // the one drag
+    await expect.poll(() => Math.abs((to() ?? 99) - 2)).toBeLessThanOrEqual(1 / 30 + 1e-6)
+  })
+})
+
+test('drag a sound: its left edge moves start and from together, its body only start', async () => {
+  await withApp(async (page, dir) => {
+    const pps = await pixelsPerSecond(page, 3)
+    const sound = () => saved(dir).audio[0] as { start: number; from?: number; to?: number }
+    await dragBlock(page, blocks(page).first(), 'left', pps)
+    await expect.poll(() => sound().from ?? 0).toBeGreaterThan(0.9)
+    expect(sound().from).toBeCloseTo(sound().start, 6)
+    expect(Math.abs(sound().start - 1)).toBeLessThanOrEqual(1 / 30 + 1e-6)
+    await expect(blocks(page).first()).toHaveAttribute('aria-valuenow', String(sound().start))
+    const from = sound().from
+    await dragBlock(page, blocks(page).first(), 'middle', -0.5 * pps)
+    await expect.poll(() => Math.abs(sound().start - 0.5)).toBeLessThanOrEqual(1 / 30 + 1e-6)
+    expect(sound().from).toBe(from)
+    await expect(blocks(page).first()).toHaveAttribute('aria-valuenow', String(sound().start))
+    await dragBlock(page, blocks(page).first(), 'right', -0.5 * pps)
+    await expect.poll(() => Math.abs((sound().to ?? 99) - 2.5)).toBeLessThanOrEqual(1 / 30 + 1e-6)
+  })
+})
+
+test('the ruler scrubs and edits nothing; in Note mode a drag across a Scene piece is a span Note, and moves nothing', async () => {
+  await withApp(async (page, dir) => {
+    await cutInThree(page, dir)
+    const before = readFileSync(join(dir, 'project.json'), 'utf8')
+    const [ruler, pps] = [await boxOf(page.locator('#ruler')), await pixelsPerSecond(page, 3)]
+    await dragBy(page, ruler.x + 0.2 * pps, ruler.y + ruler.height / 2, 2 * pps)
+    await expect.poll(async () => Number((await page.locator('#frame-no').textContent())!.slice(2))).toBeGreaterThanOrEqual(65)
+
+    await page.keyboard.press('n')
+    await dragBlock(page, strips(page).nth(1), 'middle', pps)
+    await expect(page.locator('#note-pop')).toBeVisible()
+    await page.locator('#note-pop textarea').fill('Across')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('#note-lane .span')).toHaveCount(1)
+    expect(readFileSync(join(dir, 'project.json'), 'utf8')).toBe(before)
+  })
+})
+
+test('a broken Scene’s piece can be moved, but its edges do nothing', async () => {
+  await withApp(async (page, dir) => {
+    const file = join(dir, 'project.json')
+    writeFileSync(file, JSON.stringify({ ...saved(dir), scenes: ['a.html', 'gone.html'] }))
+    await expect(strips(page).nth(1).locator('.badge')).toBeVisible()
+    const before = readFileSync(file, 'utf8')
+    const pps = await pixelsPerSecond(page, 4)
+    await dragBlock(page, strips(page).nth(1), 'right', -0.5 * pps)
+    await dragBlock(page, strips(page).nth(1), 'left', 0.5 * pps)
+    // A move is the next write: had an edge written, the file would differ from the order alone.
+    await dragBlock(page, strips(page).nth(1), 'middle', -3.5 * pps)
+    await expect.poll(() => scenes(dir)).toEqual(['gone.html', 'a.html'])
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => scenes(dir)).toEqual(['a.html', 'gone.html'])
+    await expect(button(page, 'undo')).toBeDisabled() // the edge drags left no step behind
+    expect(JSON.parse(before).scenes).toEqual(['a.html', 'gone.html'])
+  })
+})
+
+test('a save landing while a Scene piece is dragged keeps the drag; an outside change to the lists drops it', async () => {
+  await withApp(async (page, dir) => {
+    await cutInThree(page, dir)
+    const b = await boxOf(strips(page).nth(2))
+    const pps = await pixelsPerSecond(page, 3)
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(b.x - pps, b.y + b.height / 2, { steps: 4 })
+    const file = join(dir, 'project.json')
+    writeFileSync(file, JSON.stringify({ ...saved(dir), scenes: ['a.html'] }))
+    await expect(page.locator('#scene-list li')).toHaveCount(1) // the save landed mid-drag
+    await expect(strips(page)).toHaveCount(3) // the held block is not replaced
+    await page.mouse.up()
+    await expect(strips(page)).toHaveCount(1)
+    expect(scenes(dir)).toEqual(['a.html'])
+  })
+})

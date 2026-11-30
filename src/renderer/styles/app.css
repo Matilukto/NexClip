@@ -404,6 +404,9 @@ main:has(> .timeline[hidden]) { grid-template-rows: minmax(0, 1fr); } /* no empt
   .edit-tools .label { display: none; }
   .edit-tools button { width: var(--control-h-icon); padding: 0; }
 }
+/* Pieces drag; one being dragged rides above its neighbours */
+.strips > div { cursor: grab; }
+.strips > div.held { z-index: 1; opacity: 0.85; cursor: grabbing; }
 /* The selected piece */
 .strips > div[aria-selected='true'], .lanes .lane[aria-selected='true'] { outline: 2px solid var(--text); outline-offset: -2px; }
 .zoom #zoom-fit { width: auto; padding: 0 var(--control-pad-x-small); margin-left: var(--control-gap); font: 500 var(--control-font)/var(--lead-label) var(--sans); }

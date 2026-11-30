@@ -6,7 +6,8 @@ import { peaks, soundSpan, wavePath, type Lane } from '../viewer/audio'
 import type { wireNotes } from '../notes/notes-ui'
 import { AUDIO_FILE_TYPE } from '../files/files-ui'
 import { $ } from '../dom'
-import { audioRows, deleteAudio, deleteScene, splitAudio, splitScene } from './edits'
+import { audioRows, deleteAudio, deleteScene, moveScene, splitAudio, splitScene, trimAudio, trimScene, type Edge } from './edits'
+import { pieceFrames } from '../viewer/scene-layout'
 
 // start, end in Project time; total: the whole Scene's length, once it opened.
 export type Strip = { file: string; start: number; end: number; thumb?: string; error: boolean; total?: number }
@@ -27,8 +28,9 @@ export const WAVE_PER_SECOND = 50 // waveform buckets per second of audio: sharp
 // The Timeline: one strip per Scene in Project time under a ruler and a lane of Note markers, one lane per Audio
 // file under them. Click or drag anywhere seeks (while adding a Note, a drag also picks a span); zoom by the buttons,
 // + / - or Ctrl + wheel. Playing or seeking from elsewhere scrolls it to keep the playhead in view.
-// A click selects a piece, which the toolbar and its keys cut or delete. Audio lanes move by drag or arrow keys (a Frame
-// a press); an audio file dragged from the Files panel lands at the drop's Frame.
+// A click selects a piece, which the toolbar and its keys cut or delete. Dragging a Scene piece moves it in the order and
+// dragging an edge of any piece trims it. Audio lanes also move by drag or arrow keys (a Frame a press); an audio file
+// dragged from the Files panel lands at the drop's Frame. Dragging the ruler or empty space only seeks.
 export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, model: TimelineModel) {
   const listed = () => model.state().audio
   const editAudio = (audio: Timeline['audio']) => model.edit({ ...model.state(), audio })
@@ -84,6 +86,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         if (s.thumb) el.style.backgroundImage = `url("${s.thumb}")`
         if (i === current) el.setAttribute('aria-current', 'true')
         label(el, s.file, s.error)
+        sceneControl(el, i)
         return el
       }),
     )
@@ -168,6 +171,156 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     const a = listed()[i]
     return a?.file === lane.file ? a.start : lane.start
   }
+  // The edge of a block the pointer is on: within 8 px, or a third of a narrow block.
+  const edgeAt = (el: HTMLElement, x: number): Edge | null => {
+    const r = el.getBoundingClientRect()
+    const zone = Math.min(8, r.width / 3)
+    return x - r.left <= zone ? 'from' : r.right - x <= zone ? 'to' : null
+  }
+  const hover = (el: HTMLElement, x: number, trims: boolean) => (el.style.cursor = trims && edgeAt(el, x) ? 'ew-resize' : '')
+  /**
+   * A press on a block that drags it: the block is held (no relayout replaces it) until the pointer lets go. Under NEAR
+   * px it is a click, which seeks. `move` previews dx px; `drop` writes it and says whether it wrote, else the block goes
+   * back to how it was laid out (`reset`).
+   */
+  const gesture = (el: HTMLElement, e: PointerEvent, drag: { move(dx: number, x: number): void; drop(dx: number, x: number): boolean; reset(): void }) => {
+    const { pointerId, clientX: from } = e
+    let far = false
+    let wrote = false
+    lanesHeld++
+    const on = new AbortController()
+    const listen = <T extends keyof HTMLElementEventMap>(type: T, act: (e: HTMLElementEventMap[T] & PointerEvent) => void) =>
+      el.addEventListener(type, ((e: HTMLElementEventMap[T] & PointerEvent) => e.pointerId === pointerId && act(e)) as EventListener, { signal: on.signal })
+    listen('pointermove', (e) => {
+      if (!(far ||= Math.abs(e.clientX - from) >= NEAR) || !k()) return
+      el.classList.add('held')
+      drag.move(e.clientX - from, e.clientX)
+    })
+    listen('pointerup', (e) => {
+      if (!far) return seekAt(e.clientX)
+      // The edit lays the block out anew; a layout held back by the drag would show it where it was first.
+      if (k() && (wrote = drag.drop(e.clientX - from, e.clientX))) layoutPending = false
+    })
+    listen('lostpointercapture', () => {
+      on.abort()
+      el.classList.remove('held')
+      if (!wrote) drag.reset()
+      if (--lanesHeld || !layoutPending) return
+      layoutPending = false
+      layout()
+    })
+    el.setPointerCapture(pointerId)
+  }
+  // A trim drag of one edge: preview(px) shows the block with that edge moved; write(px) saves it, when it changes anything.
+  const framesIn = (px: number) => frameAt(px / k() + 0.5 / fps, fps) // the nearest whole Frames in a drag of px
+  // One Scene piece's block: drag it to a new place in the order, or an edge to trim it. An edit lands only on the piece
+  // the drag began on: a save mid-drag may have changed the list.
+  const sceneControl = (el: HTMLElement, i: number) => {
+    el.title = 'Drag to move, drag an edge to trim'
+    const trims = () => {
+      const s = list[i]
+      return !!s && !s.error && s.total !== undefined
+    }
+    el.addEventListener('pointermove', (e) => el.classList.contains('held') || hover(el, e.clientX, trims()))
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || notes?.picksSpan()) return // in Note mode the track picks a span
+      e.stopPropagation() // the track would scrub
+      select({ kind: 'scene', index: i })
+      const was = model.state().scenes[i]
+      const edge = edgeAt(el, e.clientX)
+      const strip = list[i]
+      const { left, width } = el.style
+      const reset = () => {
+        Object.assign(el.style, { left, width, translate: '' })
+        dropAt.hidden = true
+      }
+      const same = () => model.can().edit && !!was && JSON.stringify(model.state().scenes[i]) === JSON.stringify(was)
+      const write = (scenes: Timeline['scenes']) => {
+        if (JSON.stringify(scenes) === JSON.stringify(model.state().scenes)) return false
+        model.edit({ ...model.state(), scenes })
+        return true
+      }
+      if (edge) {
+        // A broken Scene's edges do nothing.
+        const trimmed = (dx: number) => {
+          const { first, count } = pieceFrames(was, strip.total!, fps)
+          return trimScene(model.state().scenes, i, edge, (edge === 'from' ? first : first + count) + framesIn(dx), strip.total!, fps)
+        }
+        const ok = () => trims() && same()
+        return gesture(el, e, {
+          move(dx) {
+            if (!ok()) return
+            const before = pieceFrames(was, strip.total!, fps)
+            const after = pieceFrames(trimmed(dx)[i], strip.total!, fps)
+            const start = strip.start + (after.first - before.first) / fps
+            el.style.left = `${start * k() + 2}px`
+            el.style.width = `${Math.max(0, (after.count / fps) * k() - 4)}px`
+          },
+          drop(dx) {
+            dropAt.hidden = true
+            return ok() && write(trimmed(dx))
+          },
+          reset,
+        })
+      }
+      // Where the dragged piece would go: past every other piece whose middle is left of the pointer.
+      const others = list.filter((_, j) => j !== i)
+      const placeAt = (x: number) => {
+        const t = (x - track.getBoundingClientRect().left) / k()
+        return others.filter((s) => (s.start + s.end) / 2 < t).length
+      }
+      gesture(el, e, {
+        move(dx, x) {
+          if (!same()) return
+          el.style.translate = `${dx}px`
+          const to = placeAt(x)
+          // The line sits where the piece would land: the start of the piece now at that place, or the video's end.
+          const at = to === i ? strip.start : to < i ? others[to].start : (others[to - 1]?.end ?? 0)
+          dropAt.hidden = false
+          dropAt.style.left = `${at * k()}px`
+        },
+        drop(_, x) {
+          dropAt.hidden = true
+          return same() && write(moveScene(model.state().scenes, i, placeAt(x)))
+        },
+        reset,
+      })
+    })
+  }
+  // Trims one edge of sound i by dragging it; false when this block cannot be trimmed (a bad or late file).
+  const trimLane = (el: HTMLElement, e: PointerEvent, i: number, lane: Lane, edge: Edge) => {
+    const was = listed()[i]
+    const length = lane.buffer?.duration
+    if (!length || !was || lane.start >= duration || !model.can().edit || !soundSpan(was, length).len) return false
+    const { left, width } = el.style
+    const wave = el.querySelector('svg')
+    const time = edge === 'from' ? was.start : was.start + soundSpan(was, length).len
+    const trimmed = (dx: number) => trimAudio(listed(), i, edge, time + framesIn(dx) / fps, length, fps)
+    const same = () => JSON.stringify(listed()[i]) === JSON.stringify(was)
+    el.focus({ preventScroll: true })
+    gesture(el, e, {
+      move(dx) {
+        if (!same()) return
+        const next = trimmed(dx)[i]
+        const moved = (next.start - was.start) * k()
+        el.style.left = `${next.start * k()}px`
+        el.style.width = `${soundSpan(next, length).len * k()}px`
+        if (wave) wave.style.left = `${-moved}px` // the waveform stays where it is heard
+      },
+      drop(dx) {
+        if (!model.can().edit || !same()) return false
+        const audio = trimmed(dx)
+        if (JSON.stringify(audio) === JSON.stringify(listed())) return false
+        editAudio(audio)
+        return true
+      },
+      reset() {
+        Object.assign(el.style, { left, width })
+        if (wave) wave.style.left = ''
+      },
+    })
+    return true
+  }
   // One Audio file's block: a slider over its start, in Frames. Dragging previews by transform and writes on release.
   const laneControl = (lane: Lane, i: number) => {
     const el = Object.assign(document.createElement('div'), { className: 'lane', tabIndex: 0, title: 'Drag or arrow keys to move, Delete to remove' })
@@ -185,10 +338,12 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     // button) bubbling here, is ignored.
     let heldBy: number | null = null
     el.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return
+      if (e.button !== 0 || notes?.picksSpan()) return // in Note mode the track picks a span
       e.stopPropagation() // the track would seek
       if (heldBy !== null) return
       select({ kind: 'audio', index: i })
+      const edge = edgeAt(el, e.clientX)
+      if (edge && trimLane(el, e, i, lane, edge)) return
       el.setPointerCapture(e.pointerId)
       heldBy = e.pointerId
       lanesHeld++
@@ -201,6 +356,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       drag = { x: e.clientX - ((shown < 0 ? unrubberband(shown, pad()) : shown) - lane.start * k()), to: lane.start, over: 0, far: false }
     })
     el.addEventListener('pointermove', (e) => {
+      if (heldBy === null && !el.classList.contains('held')) hover(el, e.clientX, !!lane.buffer && lane.start < duration)
       if (!drag || e.pointerId !== heldBy || !k()) return
       const dx = e.clientX - drag.x
       const px = lane.start * k() + dx // where the block's start would be
@@ -304,7 +460,9 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     if (e.button !== 0) return
     const target = e.target as Element
     const strip = target.closest('#strips > div')
+    const lane = target.closest<HTMLElement>('.lane')
     if (strip) select({ kind: 'scene', index: [...strips.children].indexOf(strip) })
+    else if (lane) select({ kind: 'audio', index: Number(lane.dataset.i) })
     else if (target.closest('#strips, #lanes')) select(null)
     track.setPointerCapture(e.pointerId)
     track.classList.add('held') // held (app.css): the playhead is at the pointer at once, mid-settle too

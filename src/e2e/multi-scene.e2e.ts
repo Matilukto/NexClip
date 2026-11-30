@@ -233,11 +233,12 @@ test('the Timeline lays Scenes out by length, seeks on click and drag, zooms and
   await expect(page.locator('#strips > [aria-current]')).toHaveCount(1)
   await expect(page.locator('#strips > div').nth(1)).toHaveAttribute('aria-current', 'true')
 
-  // Dragging the playhead from Scene 1 to Scene 3 scrubs there.
-  await page.mouse.move(a.x + 5, y)
+  // Dragging the playhead along the ruler from Scene 1 to Scene 3 scrubs there (a drag on a strip moves its Scene).
+  const ruler = (await page.locator('#ruler').boundingBox())!.y + 10
+  await page.mouse.move(a.x + 5, ruler)
   await page.mouse.down()
-  await page.mouse.move(b.x + 5, y)
-  await page.mouse.move(c.x + c.w / 2, y)
+  await page.mouse.move(b.x + 5, ruler)
+  await page.mouse.move(c.x + c.w / 2, ruler)
   await expect(page.locator('#scene-name')).toHaveText('c.html')
   await page.mouse.up()
   await expectAt(page, Number((await page.locator('#frame-no').textContent())!.slice(2)), 'c.html', BLUE)
@@ -270,11 +271,11 @@ test('the Timeline lays Scenes out by length, seeks on click and drag, zooms and
   // A drag past the right edge scrolls the Timeline and seeks into time that was off screen.
   const scrollBox = (await page.locator('#tl-scroll').boundingBox())!
   await page.locator('#tl-scroll').evaluate((el) => (el.scrollLeft = 0))
-  await page.mouse.move(scrollBox.x + 30, y)
+  await page.mouse.move(scrollBox.x + 30, ruler)
   await page.mouse.down()
   // 1200 px past the edge: enough to reach c.html on CI's small screen too, where the Timeline sits beside the left
   // column (#66) and the track is zoomed to about 3x its width.
-  for (let i = 1; i <= 30; i++) await page.mouse.move(scrollBox.x + scrollBox.width + 40 * i, y)
+  for (let i = 1; i <= 30; i++) await page.mouse.move(scrollBox.x + scrollBox.width + 40 * i, ruler)
   const held = (await page.locator('#playhead').boundingBox())!
   expect(held.x + held.width).toBeLessThanOrEqual(scrollBox.x + scrollBox.width) // waits at the edge, on screen
   await page.mouse.up()

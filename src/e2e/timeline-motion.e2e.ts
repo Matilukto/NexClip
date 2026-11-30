@@ -53,7 +53,7 @@ test('the playhead follows a drag with no transition, rubber-bands past both end
     await setToken(page, '--dur-m', '3s') // a value no rule hard-codes, and long enough to watch the settle
     const track = await box(page, '#tl-track')
     const pad = 14 // .tl-scroll's padding: how far the playhead may stretch
-    const y = (await box(page, '#strips')).y + 20
+    const y = (await box(page, '#ruler')).y + 10
     await page.mouse.move(track.x + track.width / 2, y)
     await page.mouse.down()
     expect(await duration(page, '#playhead')).toBe('0s') // held: 1:1 under the pointer
@@ -274,7 +274,7 @@ test('rubber-banded and let go with no save, its spring done: a later edit moves
 test('on a long Project at fit, the stretched playhead stays inside the padding: the view never scrolls further', async () => {
   await withApp(async (page) => {
     const track = await box(page, '#tl-track')
-    const y = (await box(page, '#strips')).y + 20
+    const y = (await box(page, '#ruler')).y + 10
     const width = () => page.locator('#tl-scroll').evaluate((el) => el.scrollWidth)
     const before = await width()
     await page.mouse.move(track.x + track.width / 2, y)
@@ -291,7 +291,7 @@ test('reduced motion: past the end the playhead still stretches, and on release 
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await setToken(page, '--dur-m', '3s')
     const track = await box(page, '#tl-track')
-    const y = (await box(page, '#strips')).y + 20
+    const y = (await box(page, '#ruler')).y + 10
     await page.mouse.move(track.x + track.width / 2, y)
     await page.mouse.down()
     await page.mouse.move(track.x + track.width + 80, y, { steps: 4 })
