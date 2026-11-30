@@ -46,7 +46,9 @@
     "files": [
       "out/**",
       "skills/nexclip/**",
-      "resources/logo/**"
+      "resources/logo/**",
+      "LICENSE",
+      "src/renderer/styles/fonts/OFL-*.txt"
     ],
     "win": {
       "target": "nsis",
