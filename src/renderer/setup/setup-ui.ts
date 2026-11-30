@@ -7,7 +7,7 @@ import { osOf, setupPrompt, setupRows, type Row } from './setup'
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}) => Object.assign(document.createElement(tag), props)
 
 /**
- * The Setup window (#89): in the editor's place (app.css hides it) until what is required passes. Resolves as it does; after
+ * The Setup window (#89): in the editor's place (app.css hides it) until every check passes. Resolves as they pass; after
  * a fix the window stays a moment longer to show them all passing.
  */
 export function wireSetup(): Promise<void> {
@@ -50,8 +50,7 @@ export function wireSetup(): Promise<void> {
     const row = (r: Row) => {
       const li = el('li', { className: r.ok ? 'ok' : 'no' })
       li.dataset.check = r.id
-      const [mark, word] = r.optional ? (['add', 'Optional'] as const) : r.ok ? (['checkmark-circle', 'OK'] as const) : (['dismiss-circle', 'Missing'] as const)
-      li.append(el('span', { className: 'eyebrow state', innerHTML: icon(mark) + word }), el('b', { textContent: r.name }), el('p', { textContent: r.detail }))
+      li.append(el('span', { className: 'eyebrow state', innerHTML: icon(r.ok ? 'checkmark-circle' : 'dismiss-circle') + (r.ok ? 'OK' : 'Missing') }), el('b', { textContent: r.name }), el('p', { textContent: r.detail }))
       if (r.command) {
         const copy = el('button', { innerHTML: icon('copy') + 'Copy', title: 'Copy the command, then run it in a terminal' })
         copy.setAttribute('aria-label', `Copy the ${r.name} command`)

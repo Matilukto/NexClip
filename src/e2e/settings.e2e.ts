@@ -62,8 +62,13 @@ test('Settings opens as a modal panel: a section nav, a header naming the sectio
     // The Setup window let the editor open, so its checks all passed (scripts/ready-env.mjs).
     await expect(panel(page).locator('#encoder > span', { hasText: 'Chrome or Edge' })).toHaveText('Chrome or Edge yes')
     await expect(panel(page).locator('#encoder')).not.toContainText('Claude') // no agent is checked
-    // The skill has its own row, which says what is installed: ready-env's home has one of the two copies.
-    await expect(panel(page).locator('#settings-skill-text')).toContainText('Optional')
+    // The skill has its own row, which says what is installed: the editor is open, so both copies are.
+    await expect(panel(page).locator('#settings-skill-text')).toContainText('Installed in')
+    await expect(panel(page).locator('#settings-skill')).toBeHidden()
+    // A copy removed while NexClip runs brings the button back, on one line.
+    rmSync(join(process.env.HOME!, '.agents'), { recursive: true, force: true })
+    await panel(page).getByRole('button', { name: 'Close' }).click()
+    await settingsButton(page).click()
     await expect(panel(page).getByRole('button', { name: 'Install skill' })).toBeVisible()
     const lines = () => panel(page).locator('#settings-skill').evaluate((el) => {
       const range = document.createRange()
@@ -71,6 +76,8 @@ test('Settings opens as a modal panel: a section nav, a header naming the sectio
       return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size
     })
     expect(await lines()).toBe(1) // the label never wraps beside the long line under the name
+    await panel(page).getByRole('button', { name: 'Install skill' }).click() // put back for the tests after this one
+    await expect(panel(page).locator('#settings-skill')).toBeHidden()
     // The same fact the app finds: ffmpeg on the PATH it inherits from this process.
     const ffmpeg = (() => {
       try {

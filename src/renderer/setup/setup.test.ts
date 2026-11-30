@@ -26,16 +26,15 @@ test('the ffmpeg row says which: missing, too old (naming its version) or namele
   expect(row({ ffprobe: false }, 'ffmpeg').detail).toBe('ffprobe is not on PATH. It comes with ffmpeg')
 })
 
-test('a missing skill is optional with an Install button; only an old copy fails, with Update', () => {
-  expect(row({ skill: 'missing' }, 'skill')).toMatchObject({ ok: true, optional: true, skill: 'missing' })
+test('the skill is required: a missing one fails with Install, an old copy with Update', () => {
+  expect(row({ skill: 'missing' }, 'skill')).toMatchObject({ ok: false, skill: 'missing' })
   expect(row({ skill: 'outdated' }, 'skill')).toMatchObject({ ok: false, skill: 'outdated' })
   expect(row({}, 'skill')).toMatchObject({ ok: true, skill: undefined })
 })
 
 test("main's gate and the rows agree on every single failure", () => {
-  const fails: Partial<Checks>[] = [{ ffmpeg: false }, { ffprobe: false }, { skill: 'outdated' }, { browser: false }]
+  const fails: Partial<Checks>[] = [{ ffmpeg: false }, { ffprobe: false }, { skill: 'missing' }, { skill: 'outdated' }, { browser: false }]
   expect(allPass(ALL)).toBe(true)
-  expect([allPass({ ...ALL, skill: 'missing' }), setupRows({ ...ALL, skill: 'missing' }, 'win').every((r) => r.ok)]).toEqual([true, true])
   for (const f of fails) expect([allPass({ ...ALL, ...f }), setupRows({ ...ALL, ...f }, 'win').every((r) => r.ok)], JSON.stringify(f)).toEqual([false, false])
 })
 

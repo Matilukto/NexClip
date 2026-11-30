@@ -10,7 +10,7 @@ export type Checks = {
   ffmpeg: boolean
   ffmpegVersion: string | null
   ffprobe: boolean
-  /** NexClip's skill across both folders (skillsState). Optional: only an out-of-date copy keeps the user out. */
+  /** NexClip's skill across both folders (skillsState). Required: both must hold the app's own copy. */
   skill: 'current' | 'missing' | 'outdated'
   browser: boolean
 }
@@ -152,8 +152,8 @@ export function findBrowser(env: Env = process.env) {
   return BROWSERS_LINUX.some((b) => findOnPath(b, env))
 }
 
-/** What is required passed, and no installed skill is out of date: the Setup window lets the user in. */
-export const allPass = (c: Checks) => c.ffmpeg && c.ffprobe && c.skill !== 'outdated' && c.browser
+/** Every check passed: the Setup window lets the user in. */
+export const allPass = (c: Checks) => c.ffmpeg && c.ffprobe && c.skill === 'current' && c.browser
 
 // No shell, the same way Export spawns ffmpeg, so a found ffmpeg is one Export can run (an ffmpeg.cmd would not be).
 // 30 s: a first run after boot can wait on the virus scanner, and a timeout would lock the editor as "not on PATH".

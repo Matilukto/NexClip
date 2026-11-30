@@ -107,7 +107,7 @@ it('names a folder that cannot be written, and still installs the other whole', 
   const to = skillFolders(home)
   expect(() => installSkills(from, to)).toThrow('.agents')
   expect(skillState(from, to[0])).toBe('current')
-  expect(skillsState(from, to)).not.toBe('outdated') // what cannot be installed never locks the editor
+  expect(skillsState(from, to)).toBe('missing') // still not installed: the Setup window stays and says why
   expect(readFileSync(join(home, '.agents'), 'utf8')).toBe('a file in the way')
 })
 

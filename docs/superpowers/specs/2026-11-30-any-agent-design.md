@@ -4,6 +4,8 @@ Date: 2026-11-30. Status: approved by the owner.
 
 Lines marked **(my call)** were not discussed. Check those first.
 
+**Changed after the owner used it (2026-11-30): the skill is required, not optional.** The editor opens only when both folders hold the app's current copy. Where this document says a missing skill is optional or never blocks, this replaces it. A folder that cannot be written now keeps the Setup window open, naming it. Everything else stands.
+
 ## Why
 
 NexClip is for all users, and they use different AI coding agents. Today it assumes Claude Code: someone with only Codex cannot get past the Setup window. This comes before the installer.

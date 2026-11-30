@@ -89,10 +89,10 @@ The user's AI coding agent, which writes and fixes the Scenes through the Projec
 _Avoid_: naming one agent in the app
 
 **Skill**:
-NexClip's instructions for an agent, `skills/nexclip/`. The prompts name the app's own copy. Installing it into the user's `.claude` and `.agents` skill folders is optional.
+NexClip's instructions for an agent, `skills/nexclip/`. It must be installed in the user's `.claude` and `.agents` skill folders; the prompts name the app's own copy.
 
 **Setup window**:
-What NexClip shows instead of the editor, on any launch where ffmpeg 4.4+ or Chrome/Edge is missing, or an installed copy of the **Skill** differs from the app's. A missing skill never brings it up. Nothing opens until Re-check passes. About this computer, never a Project: not the Set-up state.
+What NexClip shows instead of the editor, on any launch where ffmpeg 4.4+, Chrome/Edge or the installed **Skill** (in both folders, the same as the app's) is missing. Nothing opens until Re-check passes. About this computer, never a Project: not the Set-up state.
 _Avoid_: onboarding, installer, wizard
 
 **Connect prompt**:

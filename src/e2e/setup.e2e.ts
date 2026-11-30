@@ -108,7 +108,7 @@ test('with ffmpeg missing, Copy Prompt copies its command for any agent to run',
   }
 })
 
-test('with no agent on PATH and nothing installed the editor opens; Settings installs the skill into both folders', async () => {
+test('with nothing installed the Setup window requires the skill, whatever agent there is; one click fills both folders', async () => {
   const ffmpeg = findOnPath('ffmpeg')
   if (!ffmpeg) throw new Error('these tests need ffmpeg on PATH')
   const root = mkdtempSync(join(tmpdir(), 'nexclip-e2e-'))
@@ -117,13 +117,21 @@ test('with no agent on PATH and nothing installed the editor opens; Settings ins
   try {
     const { app, page } = await launch({ userData: join(root, 'user'), env: { [PATH_KEY]: dirname(ffmpeg), USERPROFILE: home, HOME: home }, waitForExport: false })
     try {
-      await expect(page.locator('.error')).toBeVisible() // the No Project state: past the gate
-      await expect(page.locator('#setup')).toBeHidden()
+      const setup = page.getByRole('dialog', { name: /NexClip needs/ })
+      const row = setup.locator('li[data-check="skill"]')
+      await expect(row).toHaveClass(/\bno\b/)
+      await expect(row).not.toContainText('Optional')
+      await expect(setup.locator('li[data-check]')).toHaveCount(3) // no agent is looked for
       expect([copyOf(claude), copyOf(agents)]).toEqual([null, null]) // nothing installed unasked
+      await row.getByRole('button', { name: 'Install skill' }).click()
+      await expect(setup).toBeHidden()
+      expect([copyOf(claude), copyOf(agents)]).toEqual([appSkill(), appSkill()])
+      // Removed while NexClip runs: Settings offers it again.
+      rmSync(agents, { recursive: true })
       await page.getByRole('button', { name: 'Settings', exact: true }).click()
       const panel = page.getByRole('dialog', { name: 'Settings' })
       await panel.getByRole('navigation').getByRole('button', { name: 'Setup' }).click()
-      await expect(panel.locator('#settings-skill-text')).toContainText('Optional')
+      await expect(panel.locator('#settings-skill-text')).toContainText('Not installed')
       await panel.getByRole('button', { name: 'Install skill' }).click()
       await expect(panel.locator('#settings-skill-text')).toContainText('Installed in')
       await expect(panel.locator('#settings-skill')).toBeHidden()
@@ -188,7 +196,7 @@ test('every check passing shows no Setup window', async () => {
   const root = mkdtempSync(join(tmpdir(), 'nexclip-e2e-'))
   try {
     const home = join(root, 'home')
-    cpSync(SKILL, join(home, '.claude', 'skills', 'nexclip'), { recursive: true })
+    for (const folder of skillFolders(home)) cpSync(SKILL, folder, { recursive: true })
     const { app, page } = await launch({ userData: join(root, 'user'), env: { USERPROFILE: home, HOME: home }, waitForExport: false })
     try {
       await expect(page.locator('.error')).toBeVisible() // the No Project state: past the gate

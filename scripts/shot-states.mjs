@@ -62,7 +62,7 @@ const shoot = async (page, name) => (await page.screenshot({ path: join(out, `${
 // Mid-animation is not a state: wait until the element's transitions (and its children's) have run out.
 const settled = (page, selector) => page.locator(selector).evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})))) // a cancelled one rejects
 
-// The Setup window: an empty PATH and a home without the skill (setup-window.png: a command to copy, the optional skill),
+// The Setup window: an empty PATH and a home without the skill (setup-window.png: a command to copy, Install skill),
 // then PATH back and Install skill pressed (setup-window-pass.png).
 const bare = mkdtempSync(join(tmpdir(), 'nexclip-home-bare-'))
 const pathKey = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH' // Windows spells it Path

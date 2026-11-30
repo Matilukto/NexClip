@@ -19,7 +19,7 @@ export function wireSettings(recent: HTMLElement[], settings: Settings) {
   const panel = $('settings-panel') as HTMLDialogElement
   const input = $('idle-minutes') as HTMLInputElement
   const say = (text: string) => ($('settings-status').textContent = text)
-  // The skill row (Setup section): the Setup window's row and button, here because a missing skill never opens that window.
+  // The skill row (Setup section): the Setup window's row and button, for a copy removed or changed while NexClip runs.
   const skillButton = $('settings-skill') as HTMLButtonElement
   const skillText = $('settings-skill-text')
   const drawSkill = (checks: Checks) => {
@@ -131,7 +131,7 @@ export function wireSettings(recent: HTMLElement[], settings: Settings) {
         `<span>${label} <b class="${ok ? '' : 'no'}">${icon(ok ? 'checkmark-circle' : 'dismiss-circle')}${ok ? 'yes' : 'no'}</b></span>`
       encoder.innerHTML =
         item('H.264 hardware', h264.hardware) + item('H.264 software', h264.software) + item('ffmpeg 4.4+', tools.ffmpeg) + item('ffprobe', tools.ffprobe) +
-        // the Setup window's other required row (its ffmpeg row is the two above; the optional skill has its own row below)
+        // the Setup window's other required row (its ffmpeg row is the two above; the skill has its own row below)
         setupRows(tools, osOf(navigator.platform)).filter((r) => r.id === 'browser').map((r) => item(r.name, r.ok)).join('')
       console.log('[nexclip] probe', JSON.stringify({ h264, tools }))
     },

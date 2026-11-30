@@ -66,6 +66,7 @@ Windows 10 or 11, or a Mac with Apple silicon. Needs:
 - Node 24, or 26 and newer (`npm ci` stops on any other: vitest skips Node 25)
 - ffmpeg 4.4 or newer on your PATH, with ffprobe (Export encodes with them)
 - Chrome or Edge (your agent checks each Scene with a still from it; Windows ships with Edge)
+- the NexClip skill, installed (NexClip does it for you, see below)
 - to make or change Scenes, an AI agent (see "Which agents work")
 
 ```sh
@@ -73,10 +74,10 @@ npm ci
 npm run dev
 ```
 
-NexClip checks ffmpeg and the browser on every launch. While one is missing, the Setup window stands in for the editor
-and nothing opens. It shows the install command for your OS with a Copy button (NexClip never runs an installer), and
-**Copy Prompt** copies one prompt that has your agent run those commands. Install what is missing, then press
-**Re-check**. Settings lists the same checks.
+NexClip checks ffmpeg, the browser and its skill on every launch. While one is missing, the Setup window stands in for
+the editor and nothing opens. It shows the install command for your OS with a Copy button (NexClip never runs an
+installer) and an **Install skill** button. **Copy Prompt** copies one prompt that has your agent run the install
+commands. Install what is missing, then press **Re-check**. Settings lists the same checks.
 
 Open a Project folder with the "Open folder" button, or drop the folder on the window. `examples/` holds two. Drop any
 other file on the window to copy it into the open Project: it shows in the Files panel, and audio files drag from there
@@ -88,20 +89,19 @@ onto the Timeline.
 (it asks the format, writes `project.json` and one page per Scene from `starter-2d.html`, and checks every Scene with a
 still), and how to fix Notes (`fix-notes.md`, then `mark-done.mjs`).
 
-**You do not need to install it.** The prompts NexClip copies (**Connect Agent via Prompt**, and **Copy Prompt** in the
-Notes window) tell your agent where this copy is, so it always matches your NexClip.
-
-Installing is optional, for starting without a copied prompt ("make a NexClip video from this brief"). **Install skill**,
-in Settings > Setup, copies it into both of these folders in your user folder:
+**It must be installed.** With it, your agent can start from your words alone ("make a NexClip video from this brief").
+**Install skill**, in the Setup window, copies it into both of these folders in your user folder:
 
 | Folder | Read by |
 |---|---|
 | `.claude/skills/nexclip` | Claude Code |
 | `.agents/skills/nexclip` | Codex, according to its documentation (not yet confirmed here); other agents may use it too |
 
-An agent that reads neither folder uses the copied prompt. When an installed copy differs from your NexClip's, the Setup
-window asks you to **Update skill** before opening (an old copy does not know about cuts). Update names the folders it
-replaces and asks first; your changes to them are lost.
+An agent that reads neither folder still works from a copied prompt. The prompts NexClip copies (**Connect Agent via
+Prompt**, and **Copy Prompt** in the Notes window) name the app's own copy, so they always match your NexClip. When an
+installed copy differs from your NexClip's, the Setup window asks you to **Update skill** before opening (an old copy
+does not know about cuts). Update names the folders it replaces and asks first; your changes to them are lost. Settings >
+Setup has the same button, for a copy removed or changed while NexClip runs.
 
 The Scene contract every page follows is [ADR 0001](docs/adr/0001-scene-contract.md).
 

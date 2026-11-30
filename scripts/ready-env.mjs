@@ -1,6 +1,6 @@
 // Every e2e and shot launch gets past the Setup window (#89) without touching the real home: this points USERPROFILE /
-// HOME at a temp home holding one installed copy of skills/nexclip (current, so nothing asks to be updated). No agent is
-// needed. ffmpeg and Chrome or Edge come from the machine. Launches spread process.env, so they all
+// HOME at a temp home holding the installed, current copies of skills/nexclip the app requires, in both folders. No
+// agent is needed. ffmpeg and Chrome or Edge come from the machine. Launches spread process.env, so they all
 // inherit it. Playwright runs it as globalSetup (its return is the teardown); the shot scripts call it themselves.
 // It also holds one lock per repo (in the git dir every worktree shares), so parallel agents' Electron runs queue
 // instead of starving the machine into false timeouts.
@@ -49,7 +49,7 @@ export default function readyEnv() {
   const gitDir = execFileSync('git', ['rev-parse', '--git-common-dir'], { cwd: root, encoding: 'utf8' }).trim()
   const release = holdLock(resolve(root, gitDir, 'nexclip-e2e.lock'))
   const home = mkdtempSync(join(tmpdir(), 'nexclip-home-'))
-  cpSync(fileURLToPath(new URL('../skills/nexclip', import.meta.url)), join(home, '.claude', 'skills', 'nexclip'), { recursive: true })
+  for (const dir of ['.claude', '.agents']) cpSync(fileURLToPath(new URL('../skills/nexclip', import.meta.url)), join(home, dir, 'skills', 'nexclip'), { recursive: true })
   process.env.USERPROFILE = process.env.HOME = home
   process.env.NEXCLIP_HIDDEN ||= '1' // no window on screen, no focus steal (#91); NEXCLIP_HIDDEN=0 shows them for debugging
   return () => {
