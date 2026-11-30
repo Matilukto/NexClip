@@ -2,7 +2,7 @@
   "name": "nexclip",
   "version": "0.1.0",
   "private": true,
-  "description": "Desktop video editor where Claude writes every scene as code",
+  "description": "Desktop video editor where your AI agent writes every scene as code",
   "license": "MIT",
   "main": "out/main/index.js",
   "engines": {

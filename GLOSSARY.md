@@ -39,7 +39,7 @@ _Avoid_: preset, quality
 An optional narration track made with the user's own ElevenLabs account. A Project works without one.
 
 **Note**:
-A user's remark pinned by one **Mark**, numbered, and marked done once the Scene is fixed. Notes are how the user asks Claude for changes. A Note belongs to a Scene and a Scene time, so it follows whichever **Piece** plays that time; it is flagged **cut from video** when none does, and a span **partly cut** when it lost part of what it covered.
+A user's remark pinned by one **Mark**, numbered, and marked done once the Scene is fixed. Notes are how the user asks the agent for changes. A Note belongs to a Scene and a Scene time, so it follows whichever **Piece** plays that time; it is flagged **cut from video** when none does, and a span **partly cut** when it lost part of what it covered.
 _Avoid_: comment, feedback
 
 **Mark**:
@@ -81,31 +81,38 @@ The panel above the Scene list, under the Project folder path, showing every fil
 _Avoid_: media, bin, assets, library
 
 **Set-up state**:
-A Project folder opened before it has a project.json: Files works, the Scene list and Timeline wait for Claude, Export is off.
+A Project folder opened before it has a project.json: Files works, the Scene list and Timeline wait for the agent, Export is off.
 _Avoid_: empty project, new project
 
+**Agent**:
+The user's AI coding agent, which writes and fixes the Scenes through the Project's files. NexClip is tied to none and checks for none (ADR 0009).
+_Avoid_: naming one agent in the app
+
+**Skill**:
+NexClip's instructions for an agent, `skills/nexclip/`. The prompts name the app's own copy. Installing it into the user's `.claude` and `.agents` skill folders is optional.
+
 **Setup window**:
-What NexClip shows instead of the editor, on any launch where ffmpeg 4.4+, Claude Code, the installed NexClip skill or Chrome/Edge is missing. Nothing opens until Re-check finds them all. About this computer, never a Project: not the Set-up state.
+What NexClip shows instead of the editor, on any launch where ffmpeg 4.4+ or Chrome/Edge is missing, or an installed copy of the **Skill** differs from the app's. A missing skill never brings it up. Nothing opens until Re-check passes. About this computer, never a Project: not the Set-up state.
 _Avoid_: onboarding, installer, wizard
 
 **Connect prompt**:
-The text the "Connect Claude via Prompt" button copies: the Project folder, the Session file to check, and what to ask the user first.
+The text the "Connect Agent via Prompt" button copies: the app's instructions file, the Project folder, the Session file to check, and what to ask the user first.
 
 **Fix prompt**:
-The text the Notes window's **Copy Prompt** copies: the Project folder, the Session file to check, fix-notes.md and the open Notes by number (never their text).
+The text the Notes window's **Copy Prompt** copies: the app's fix-notes.md, the Project folder, the Session file to check and the open Notes by number (never their text).
 
 **Setup prompt**:
-The text the Setup window's **Copy Prompt** copies, while Claude Code is found: each missing tool with its row's install command for this OS, for Claude to run, then a Re-check. Never the skill: it keeps its Install skill button.
+The text the Setup window's **Copy Prompt** copies: each missing tool with its row's install command for this OS, for any agent to run, then a Re-check. Never the skill: it keeps its Install skill button.
 
 **Session file**:
-`session.json` in NexClip's app data folder, naming the Project open now. Claude reads it to check it is working on that Project (ADR 0005).
+`session.json` in NexClip's app data folder, naming the Project open now. The agent reads it to check it is working on that Project (ADR 0005).
 
-**Claude status**:
-What the header pill shows: not connected, active or idle. Connected once Claude has written its handshake (`.nexclip/claude.json`); idle after the idle time with no activity in the Project or the app.
+**Agent status**:
+What the header pill shows: not connected, active or idle. Connected once the agent has written its handshake (`.nexclip/agent.json`, or the older `.nexclip/claude.json`); idle after the idle time with no activity in the Project or the app.
 _Avoid_: presence, online
 
 **Idle time**:
-How long without activity before the Claude status turns idle: 15 minutes by default, set in Settings as idle minutes (1 to 120).
+How long without activity before the Agent status turns idle: 15 minutes by default, set in Settings as idle minutes (1 to 120).
 
 **Settings**:
 The app-wide options, in a panel the Settings row at the foot of the left column opens: General (idle minutes, recent Projects), Appearance (the Theme), Setup (the encoder and tool checks) and Updates. Kept in `settings.json` in NexClip's app data folder, beside the recent Projects list.

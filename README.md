@@ -1,27 +1,44 @@
 # NexClip
 
-**A motion design and video editor made for Claude Code.** You describe the video; Claude Code writes every Scene as
+**A motion design and video editor made for AI coding agents.** You describe the video; your agent writes every Scene as
 code; you review it, point at what to change, and export an MP4. No AI image or video model, no keyframes to drag.
 
 By Matt Tyrone De Leon.
 
 ## How it helps
 
-Claude Code can already write animation as code. Without NexClip, though, you can't see a frame of it, point at a
+An AI coding agent can already write animation as code. Without NexClip, though, you can't see a frame of it, point at a
 spot to fix, or get an MP4 out. NexClip supplies those parts:
 
-- **Brief in, video out.** Drop a brief, a logo, fonts and a voiceover into a folder and ask Claude Code for "a NexClip
-  video from this brief". The bundled skill plans the shots and writes one HTML canvas page per Scene for 9:16, 16:9
-  or 1:1.
+- **Brief in, video out.** Drop a brief, a logo, fonts and a voiceover into a folder, open it in NexClip, click
+  **Connect Agent via Prompt** and paste the prompt into your agent. It plans the shots and writes one HTML canvas page
+  per Scene for 9:16, 16:9 or 1:1.
 - **See every Frame.** NexClip plays the real Scene pages with your audio, frame-accurately. It reloads a Scene the
-  moment Claude saves it, so you watch the fix land.
+  moment your agent saves it, so you watch the fix land.
 - **Point instead of describe.** Pause, press **N** and click the spot, draw a path with **P**, or mark a span on the
-  Timeline. Then **Copy Prompt** and paste it into Claude Code. Claude reads each Note's Frame and position, fixes the
+  Timeline. Then **Copy Prompt** and paste it into your agent. It reads each Note's Frame and position, fixes the
   Scene, checks it with a still and ticks the Note off while you watch.
 - **Export without a render farm.** MP4 (H.264) at 720p, 1080p, 1440p or 4K. The same code that draws the preview
   draws the export, so what you approved is what you get.
 - **Yours to edit.** A Project is a plain folder: `project.json`, the Scene pages, your files and `notes.json`. Open it
   in any editor, put it in git, hand it to someone else.
+
+## Which agents work
+
+NexClip is not tied to one agent and checks for none. An agent needs to:
+
+- read and edit files on your computer (a chat website without that access will not work);
+- run commands and look at pictures, to check its own work (marking Notes done also needs Node 18 or later).
+
+It may ask your permission to read NexClip's instructions, which sit outside your Project folder.
+
+An agent is **tested** only after a real run: it connects from the copied prompt, builds a short video and fixes a Note.
+
+| Agent | Status |
+|---|---|
+| Claude Code | May work. Used with earlier versions; not yet run with these instructions |
+| Codex | May work. Not yet run |
+| Other agents with the access above | May work. Not yet run |
 
 ## Editing the cut
 
@@ -39,7 +56,7 @@ never changed, and the Export plays exactly what the preview plays.
 
 On a Mac, Cmd replaces Ctrl. Drag the ruler or empty space to scrub. With Note mode on, dragging picks a span instead.
 Removing Scene pieces closes the gap; removing a sound leaves one, and sound does not move with the Scenes. Undo history
-lasts until the Project is closed or reloaded. If Claude (or you, in a text editor) changes the cut in `project.json`
+lasts until the Project is closed or reloaded. If your agent (or you, in a text editor) changes the cut in `project.json`
 while it is open, NexClip takes that version and forgets the history rather than overwrite it.
 
 ## Run from source
@@ -48,19 +65,18 @@ Windows 10 or 11, or a Mac with Apple silicon. Needs:
 
 - Node 24, or 26 and newer (`npm ci` stops on any other: vitest skips Node 25)
 - ffmpeg 4.4 or newer on your PATH, with ffprobe (Export encodes with them)
-- [Claude Code](https://claude.com/claude-code) on your PATH (Claude writes the Scenes)
-- the NexClip skill in `~/.claude/skills/nexclip` (NexClip installs it for you, see below)
-- Chrome or Edge (Claude checks each Scene with a still from it; Windows ships with Edge)
+- Chrome or Edge (your agent checks each Scene with a still from it; Windows ships with Edge)
+- to make or change Scenes, an AI agent (see "Which agents work")
 
 ```sh
 npm ci
 npm run dev
 ```
 
-NexClip checks all of these on every launch. While one is missing, the Setup window stands in for the editor and
-nothing opens. It shows the install command for your OS with a Copy button (NexClip never runs an installer) and an
-**Install skill** button. With Claude Code found, **Copy Prompt** copies one prompt that has Claude run the other
-install commands. Install what is missing, then press **Re-check**. Settings lists the same checks.
+NexClip checks ffmpeg and the browser on every launch. While one is missing, the Setup window stands in for the editor
+and nothing opens. It shows the install command for your OS with a Copy button (NexClip never runs an installer), and
+**Copy Prompt** copies one prompt that has your agent run those commands. Install what is missing, then press
+**Re-check**. Settings lists the same checks.
 
 Open a Project folder with the "Open folder" button, or drop the folder on the window. `examples/` holds two. Drop any
 other file on the window to copy it into the open Project: it shows in the Files panel, and audio files drag from there
@@ -68,19 +84,24 @@ onto the Timeline.
 
 ## The NexClip skill
 
-`skills/nexclip/` is a [Claude Code](https://claude.com/claude-code) skill that turns a folder with a brief and
-references into a Project: it asks the format (9:16, 16:9 or 1:1), writes `project.json` and one page per Scene
-from the 2D canvas starter (`skills/nexclip/starter-2d.html`), and checks every Scene with a still before handing over.
+`skills/nexclip/` holds the instructions for an agent: how to turn a folder with a brief and references into a Project
+(it asks the format, writes `project.json` and one page per Scene from `starter-2d.html`, and checks every Scene with a
+still), and how to fix Notes (`fix-notes.md`, then `mark-done.mjs`).
 
-The Setup window installs it into `~/.claude/skills/nexclip` (**Install skill**), and offers **Update skill** whenever
-your copy differs from this checkout's, by a hash of every file. Update asks first, since it replaces the whole folder.
+**You do not need to install it.** The prompts NexClip copies (**Connect Agent via Prompt**, and **Copy Prompt** in the
+Notes window) tell your agent where this copy is, so it always matches your NexClip.
 
-Then, in Claude Code, in a folder holding your `brief.md` and references: "make a NexClip video from this brief".
-Open that folder in NexClip when Claude is done.
+Installing is optional, for starting without a copied prompt ("make a NexClip video from this brief"). **Install skill**,
+in Settings > Setup, copies it into both of these folders in your user folder:
 
-Pin Notes on the Frames you want changed, then tell Claude "fix the Notes". It fixes the Scenes, checks each fix with
-a still and sets the Notes done (`skills/nexclip/mark-done.mjs`, needs Node 18 or later); NexClip reloads the Scenes
-and turns each fixed Note into a check while you watch.
+| Folder | Read by |
+|---|---|
+| `.claude/skills/nexclip` | Claude Code |
+| `.agents/skills/nexclip` | Codex, according to its documentation (not yet confirmed here); other agents may use it too |
+
+An agent that reads neither folder uses the copied prompt. When an installed copy differs from your NexClip's, the Setup
+window asks you to **Update skill** before opening (an old copy does not know about cuts). Update names the folders it
+replaces and asks first; your changes to them are lost.
 
 The Scene contract every page follows is [ADR 0001](docs/adr/0001-scene-contract.md).
 

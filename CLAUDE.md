@@ -1,6 +1,6 @@
 # NexClip
 
-A desktop video editor where Claude writes every scene as code. You hand it references and a direction, it builds
+A desktop video editor where your AI agent writes every scene as code. You hand it references and a direction, it builds
 the scenes, you mark notes on frames, it fixes them, you export MP4. No AI image or video model.
 
 Owner and author: Matt Tyrone De Leon. Repository: `Matilukto/NexClip`.
