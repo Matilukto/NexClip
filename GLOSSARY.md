@@ -14,6 +14,10 @@ _Avoid_: clip, slide, composition
 Seconds from the start of one Scene. Every pixel a Scene draws is decided by Scene time alone, so the same time always gives the same picture.
 _Avoid_: playhead, position
 
+**Piece**:
+One block on the Timeline: part of a **Scene** (a Scene piece) or of an **Audio file** (a sound piece), from one time in its source to another. A whole Scene is one piece. Cutting, trimming, moving and deleting pieces never changes the Scene or sound file.
+_Avoid_: clip, segment
+
 **Frame**:
 One picture of a Scene at one Scene time. Frame number `f` is the picture at `f / fps`.
 Frames are also counted across the whole video: whole-video Frame `f` is at Project time `f / fps`, because every Scene
@@ -35,7 +39,7 @@ _Avoid_: preset, quality
 An optional narration track made with the user's own ElevenLabs account. A Project works without one.
 
 **Note**:
-A user's remark pinned by one **Mark**, numbered, and marked done once the Scene is fixed. Notes are how the user asks Claude for changes.
+A user's remark pinned by one **Mark**, numbered, and marked done once the Scene is fixed. Notes are how the user asks Claude for changes. A Note belongs to a Scene and a Scene time, so it follows whichever **Piece** plays that time; it is flagged **cut from video** when none does, and a span **partly cut** when it lost part of what it covered.
 _Avoid_: comment, feedback
 
 **Mark**:
@@ -43,28 +47,29 @@ What a Note is pinned to: a point, a box or a pencil stroke on one Frame, or a s
 _Avoid_: annotation, selection
 
 **Project time**:
-Seconds from the start of the first Scene. The Scenes follow each other in order, so a Project time names one Scene and one Scene time in it.
+Seconds from the start of the video. The Scene pieces follow each other in order, so a Project time names one piece, and so one Scene and one Scene time in it.
 _Avoid_: global time, timecode
 
 **Scene layout**:
-Where each Scene sits in Project time, given the lengths the Scenes report. A broken Scene keeps its last good length;
-one that never opened holds 1 s so its error shows in place. A Scene still loading has no Frames yet.
+Where each Scene piece sits in Project time, given the lengths the Scenes report. A broken Scene keeps its last good
+length; one that never opened, or a piece that keeps no Frame, holds 1 s so its error shows in place. A Scene still
+loading has no Frames yet. The viewer and Export use the same layout.
 _Avoid_: timeline (that is the strip), track
 
 **Timeline**:
-The strip under the viewer that lays out the whole Project in Project time: one strip per Scene, one lane per Audio file, a marker per Note.
+The strip under the viewer that lays out the whole Project in Project time: one strip per Scene piece, rows of sound pieces (pieces of one file share a row while they don't overlap), a marker per Note. Pieces are selected, cut, trimmed, moved and deleted there.
 _Avoid_: track view, sequence
 
 **Playhead**:
-The marker on the Timeline at the Project time on screen. Dragging it seeks. It is a picture of Project time, not a time itself.
+The marker on the Timeline at the Project time on screen. Dragging the ruler or empty space seeks. It is a picture of Project time, not a time itself.
 _Avoid_: cursor, scrubber
 
 **Scene list**:
-The sidebar listing every Scene in order with a thumbnail, its name and its length.
+The sidebar listing every Scene piece in order with its Scene's thumbnail, name and the piece's length.
 _Avoid_: playlist, shot list
 
 **Audio file**:
-A sound file a Project places at a start (Project time) with a volume. Played with the Scenes and mixed into the Export.
+A sound file a Project places at a start (Project time) with a volume, all of it or one part. Played with the Scenes and mixed into the Export. Each place it is listed is one sound **Piece**.
 _Avoid_: track, clip
 
 **Video file**:
@@ -119,7 +124,8 @@ A newer published GitHub Release of NexClip, found by the check at launch or Che
 - A **Project** has at most one **Voice**
 - A **Note** belongs to one **Project** and has exactly one **Mark**
 - A **Project** has zero or more **Audio files**, each placed in **Project time**
-- The **Timeline** and the **Scene list** both show the same ordered **Scenes**
+- The **Timeline** and the **Scene list** both show the same ordered Scene **Pieces**
+- A **Scene** plays as one or more **Pieces**; a removed part of it is in no **Piece**
 - A **Scene** draws zero or more **Video files**, each at a time it derives from **Scene time**
 - **Files** lists what is in the **Project** folder; an audio file from **Files** placed on the **Timeline** is an **Audio file**
 

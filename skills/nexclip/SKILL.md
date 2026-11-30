@@ -19,7 +19,7 @@ Do this first, before any job here or in fix-notes.md, when the user's prompt na
 
 2. **Handshake.** Write `.nexclip/claude.json` in the Project folder: `{ "version": 1, "connected": "<now, ISO 8601>" }`. Create the `.nexclip` folder when it is missing. NexClip then shows Claude as connected. Done when the file is written.
 
-Then, with no `project.json` in the folder, go on with the steps below. With one, the video exists: ask the user what to change, follow fix-notes.md for Notes, and for anything else edit the Scenes and `project.json` as the steps below describe, ending with the still check (step 6) and the final check (step 7).
+Then, with no `project.json` in the folder, go on with the steps below. With one, the video exists, and the user may have cut it in NexClip (see "Pieces and the user's edits"): ask the user what to change, follow fix-notes.md for Notes, and for anything else edit the Scenes and `project.json` as the steps below describe, ending with the still check (step 6) and the final check (step 7).
 
 ## Steps
 
@@ -63,11 +63,33 @@ Then, with no `project.json` in the folder, go on with the steps below. With one
 
 - `size`: the Design size from step 1. Positive even numbers.
 - `fps`: 30 or 60, the user's answer from step 1.
-- `scenes`: at least one file name, in play order. Paths stay inside the Project folder, forward slashes only (`scenes/intro.html` is fine, `../x.html` is refused).
+- `scenes`: at least one entry, in play order: a Scene file name (the whole Scene) or a Scene piece, `{ "file": "scene-1.html", "from": 4, "to": 6 }` (below). Paths stay inside the Project folder, forward slashes only (`scenes/intro.html` is fine, `../x.html` is refused). Write plain file names for a new Project.
 - `name`: optional, shown in NexClip's title bar and used as the export file name.
-- `audio`: optional, a list of Audio files the user supplied, `[{ "file": "music.mp3", "start": 0, "volume": 0.8 }]`. `file` follows the same path rule as `scenes`; `start` is seconds of Project time (0 or more); `volume` is 0 to 1 and defaults to 1. Each gets a lane on NexClip's Timeline, plays with the Scenes and is mixed into the Export's one AAC track at its start and volume (cut where the video ends). A listed file that is missing stops the Export, so list only files that are in the folder.
+- `audio`: optional, a list of Audio files the user supplied, `[{ "file": "music.mp3", "start": 0, "volume": 0.8 }]`. `file` follows the same path rule as `scenes`; `start` is seconds of Project time (0 or more); `volume` is 0 to 1 and defaults to 1; `from` and `to` (optional, below) play only part of the file. Each gets a lane on NexClip's Timeline, plays with the Scenes and is mixed into the Export's one AAC track at its start and volume (cut where the video ends). A listed file that is missing stops the Export, so list only files that are in the folder.
 
 NexClip names the key it refuses when the file is invalid, and shows it in place of the video.
+
+### Pieces and the user's edits
+
+The user cuts, trims, moves and deletes on NexClip's Timeline. NexClip saves that as pieces in `scenes` and `audio`; it never changes a Scene file or a sound file.
+
+```json
+"scenes": [
+  { "file": "scene-1.html", "to": 2 },
+  { "file": "scene-1.html", "from": 4 },
+  "scene-2.html"
+],
+"audio": [
+  { "file": "music.mp3", "start": 0, "volume": 0.8, "to": 5 },
+  { "file": "music.mp3", "start": 5, "volume": 0.8, "from": 8 }
+]
+```
+
+- A Scene piece plays Scene time `from` to `to` of its file. A sound piece plays seconds `from` to `to` inside the sound file, from `start` in Project time.
+- No `from` means the beginning; no `to` means the end, so a Scene you make longer grows its last piece too. `from` is 0 or more and `to` is greater than `from`.
+- A Scene piece keeps whole Frames: from the first Frame at or after `from` up to, not including, the first Frame at or after `to`. A `to` past the Scene's end stops at the end. A piece whose `from` is at or past the end is a Scene error that stops the Export.
+- Keep the user's pieces, their order and their sound edits unless the user asks you to change them. Never turn pieces back into whole Scenes, and when you rewrite `project.json`, carry `scenes` and `audio` over as they are. Read the file again right before you write it: the user may have edited it meanwhile.
+- When a fix moves timing inside a cut Scene (a beat starts sooner, the Scene gets shorter or longer), work out what each piece now shows and tell the user. Don't change `from` or `to` without asking.
 
 ## The Scene contract
 
@@ -150,6 +172,7 @@ async function finalCheck(browser, url, project, out) {
 }
 ```
 
+- A Scene file listed as several pieces is checked once, whole.
 - Call it for each Scene with its `file:///` URL (no `?t=`, no `?scale=`), the parsed `project.json` and a still name outside the Project folder. The Scene fails on any error it returns: a page error, a console error, a `window.ready` that rejects or hangs, a broken Scene contract or a `renderAt` that throws. Then look at its three stills as in the still check.
 - Without Playwright, run the still check command with `--enable-logging=stderr` added and fail the Scene on any `Uncaught` in the output or a still that reads "window.ready failed". This catches less than the function above.
 - One Scene per page, a new page each time, so one Scene's globals never hide another's missing function.
