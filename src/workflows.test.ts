@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
+import { matchesGlob } from 'node:path'
 import { expect, test } from 'vitest'
 
-// GitHub's default job timeout is 6 hours, and a Mac minute bills as 10 on this private repo: a hung e2e cost ~2 h (#141).
+// GitHub's default job timeout is 6 hours: a hung e2e cost ~2 h (#141).
 const dir = new URL('../.github/workflows/', import.meta.url)
 const read = (file: string) => readFileSync(new URL(file, dir), 'utf8')
 
@@ -32,4 +33,12 @@ test('every job in every workflow sets timeout-minutes', () => {
 
 test('the CI check job stops at 20 minutes', () => {
   expect(jobs(read('ci.yml')).find((j) => j.name === 'check')?.timeout).toBe('20')
+})
+
+test('the draft Release gets the installer artifacts of both builds, not the smoke test shots', () => {
+  const yml = read('release.yml')
+  const pattern = yml.match(/uses: actions\/download-artifact@[\s\S]*?^ {10}pattern: (\S+)/m)?.[1] ?? '*' // none: all of them
+  const uploads = [...yml.matchAll(/^ {10}name: (\S+\$\{\{ matrix\.os \}\})$/gm)].map((m) => m[1])
+  const names = ['windows-latest', 'macos-latest'].flatMap((os) => uploads.map((n) => n.replace('${{ matrix.os }}', os)))
+  expect(names.filter((n) => matchesGlob(n, pattern)).sort()).toEqual(['nexclip-macos-latest', 'nexclip-windows-latest'])
 })
