@@ -11,7 +11,7 @@ Owner and author: Matt Tyrone De Leon. Repository: `Matilukto/NexClip`.
 |---|---|
 | Shell | Desktop app (Electron), its own window and taskbar icon |
 | Presets | Short-form: 9:16 safe zone guide, FB / Reels / YouTube export presets, captions from a voice track (not built yet) |
-| Audience | For the owner only for now. The repository stays private until it is ready to share |
+| Audience | Public. The repository and v0.1.0 were made public on 2026-12-01 |
 
 Read `GLOSSARY.md` and `docs/adr/`. Approved designs and build plans are in `docs/superpowers/`.
 

@@ -67,6 +67,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
+          pattern: nexclip-{windows,macos}-latest # the installers only: nexclip-shots-* stay on the run
           path: dist
           merge-multiple: true
       # A re-run finds the draft it made before and replaces its files.
